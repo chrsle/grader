@@ -1,7 +1,7 @@
 name: Signing check (temporary)
 
-# Throwaway: an invented app with a framework, a package with resources, a widget and an App
-# Group, to prove that an archive can be signed away from a Mac. It is removed once it has.
+# Throwaway: asks Apple's own codesign whether it accepts apps that were signed on Linux with a
+# made-up certificate. No key is here, only the finished signatures. Removed once it has run.
 on:
   push:
     paths:
@@ -9,151 +9,102 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  demo:
-    name: Build an invented app, unsigned
+  check:
+    name: Check the signatures with Apple's codesign
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      - name: Write the invented app
-        run: |
-          mkdir -p tiny/{App/en.lproj,Kit,Widget,TinyPack/Sources/TinyPack/Resources,App/Assets.xcassets/AppIcon.appiconset} && cd tiny
-          cat > project.yml <<'EOF'
-          name: Tiny
-          options:
-            deploymentTarget: {iOS: "17.0"}
-          settings:
-            base:
-              MARKETING_VERSION: "1.0"
-              CURRENT_PROJECT_VERSION: "1"
-              SWIFT_VERSION: "5.0"
-          packages:
-            TinyPack: {path: TinyPack}
-          targets:
-            TinyKit:
-              type: framework
-              platform: iOS
-              sources: [Kit]
-              settings:
-                base: {PRODUCT_BUNDLE_IDENTIFIER: example.tiny.kit, GENERATE_INFOPLIST_FILE: YES}
-            Tiny:
-              type: application
-              platform: iOS
-              sources: [App]
-              settings:
-                base:
-                  PRODUCT_BUNDLE_IDENTIFIER: example.tiny
-                  GENERATE_INFOPLIST_FILE: YES
-                  INFOPLIST_KEY_UILaunchScreen_Generation: YES
-                  TARGETED_DEVICE_FAMILY: "1"
-                  ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-              dependencies:
-                - target: TinyKit
-                - target: TinyWidget
-                - package: TinyPack
-            TinyWidget:
-              type: app-extension
-              platform: iOS
-              sources: [Widget]
-              info:
-                path: Widget/Info.plist
-                properties:
-                  CFBundleDisplayName: Tiny
-                  CFBundleShortVersionString: $(MARKETING_VERSION)
-                  CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-                  NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
-              settings:
-                base: {PRODUCT_BUNDLE_IDENTIFIER: example.tiny.widget, TARGETED_DEVICE_FAMILY: "1"}
-              dependencies:
-                - sdk: WidgetKit.framework
-                - sdk: SwiftUI.framework
-          schemes:
-            Tiny:
-              build:
-                targets: {Tiny: all}
-              archive: {config: Release}
-          EOF
-          cat > TinyPack/Package.swift <<'EOF'
-          // swift-tools-version:5.9
-          import PackageDescription
-          let package = Package(name: "TinyPack", platforms: [.iOS(.v17)], products: [.library(name: "TinyPack", targets: ["TinyPack"])],
-                                targets: [.target(name: "TinyPack", resources: [.process("Resources")])])
-          EOF
-          echo hello > TinyPack/Sources/TinyPack/Resources/hello.txt
-          cat > TinyPack/Sources/TinyPack/TinyPack.swift <<'EOF'
-          import Foundation
-          public func hello() -> String { (try? String(contentsOf: Bundle.module.url(forResource: "hello", withExtension: "txt")!, encoding: .utf8)) ?? "" }
-          EOF
-          cat > Kit/Kit.swift <<'EOF'
-          import Foundation
-          public func shared() -> Int { UserDefaults(suiteName: "group.example.tiny")?.integer(forKey: "count") ?? 0 }
-          EOF
-          cat > App/App.swift <<'EOF'
-          import SwiftUI
-          import TinyKit
-          import TinyPack
-          @main struct TinyApp: App {
-              var body: some Scene { WindowGroup { Text("\(hello()) \(shared())") } }
-          }
-          EOF
-          cat > Widget/Widget.swift <<'EOF'
-          import SwiftUI
-          import WidgetKit
-          struct Entry: TimelineEntry { let date: Date }
-          struct Provider: TimelineProvider {
-              func placeholder(in context: Context) -> Entry { Entry(date: .now) }
-              func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: .now)) }
-              func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) { completion(Timeline(entries: [Entry(date: .now)], policy: .never)) }
-          }
-          @main struct TinyWidget: Widget {
-              var body: some WidgetConfiguration {
-                  StaticConfiguration(kind: "tiny", provider: Provider()) { Text($0.date, style: .time).containerBackground(.blue, for: .widget) }
-              }
-          }
-          EOF
-          # Awkward names, to test that every file is sealed.
-          echo '"hi" = "hi";' > App/en.lproj/Localizable.strings
-          echo x > "App/café & co.txt"
-          # A newer language feature that puts one of Apple's Swift libraries in an app for older iPhones.
-          cat > span.swift <<'EOF'
-          func total(_ numbers: [Int]) -> Int { let s = numbers.span; var t = 0; for i in s.indices { t += s[i] }; return t }
-          EOF
-          if xcrun -sdk iphoneos swiftc -target arm64-apple-ios17.0 -typecheck span.swift; then
-            { cat span.swift; echo 'let spanTotal = total(CommandLine.arguments.map(\.count))'; } > App/Span.swift
-            sed -i '' 's/\\(shared())/\\(shared()) \\(spanTotal)/' App/App.swift
-          fi
-          python3 - <<'EOF'
-          import json, struct, zlib
-          chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
-          rows = b"".join(b"\0" + b"\x20\x60\xd0" * 1024 for _ in range(1024))
-          icon = "App/Assets.xcassets/AppIcon.appiconset/"
-          open(icon + "icon.png", "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1024, 1024, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-          info = {"author": "xcode", "version": 1}
-          json.dump({"images": [{"filename": "icon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": info}, open(icon + "Contents.json", "w"))
-          json.dump({"info": info}, open("App/Assets.xcassets/Contents.json", "w"))
-          EOF
-      - name: Archive
-        run: |
-          set -o pipefail
-          ls /Applications | grep Xcode
-          xcodebuild -version
-          brew install xcodegen > /dev/null
-          cd tiny && xcodegen generate
-          xcodebuild archive -project Tiny.xcodeproj -scheme Tiny -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Tiny.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/archive.log" \
-            | grep -E "error: |ARCHIVE (SUCCEEDED|FAILED)" || { tail -60 "$RUNNER_TEMP/archive.log"; exit 1; }
-          cd "$RUNNER_TEMP/Tiny.xcarchive"
-          mkdir Symbols
-          for dsym in dSYMs/*.dSYM; do
-            xcrun symbols -noTextInSOD -noDaemon -arch all -symbolsPackageDir Symbols "$dsym" > /dev/null || echo "symbols failed for $dsym"
-          done
-          find . -type f | sort
-          cd .. && zip -qry Tiny.xcarchive.zip Tiny.xcarchive
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: unsigned-demo
-          path: ${{ runner.temp }}/Tiny.xcarchive.zip
-          compression-level: 0
-          retention-days: 3
+          name: unsigned-archive
+          run-id: 53095146579
+          github-token: ${{ github.token }}
+          path: unsigned
+      - name: Put the signed apps together
+        run: |
+          parts=$PWD/.github/signing-check
+          cd unsigned && unzip -q Grader.xcarchive.zip && mkdir -p ../Grader/Payload && cp -R Grader.xcarchive/Products/Applications/Grader.app ../Grader/Payload/
+          cd ../Grader && unzip -qo "$parts/grader-parts.zip"
+          dd if=Payload/Grader.app/Grader of=middle bs=8192 skip=1 2> /dev/null
+          cat head middle tail > Payload/Grader.app/Grader
+          test "$(shasum -a 256 Payload/Grader.app/Grader | cut -d' ' -f1)" = "$(cat sha256)"
+          mkdir ../Tiny && cd ../Tiny && unzip -q "$parts/tiny.ipa" && ls -lR . | head -60
+      - name: Structure and trust, separately
+        run: |
+          set +e
+          apps="Grader/Payload/Grader.app Tiny/Payload/Tiny.app"
+          for app in $apps; do
+            echo "=== $app, with a root nobody trusts: only trust may fail"
+            codesign --verify --deep --strict --verbose=4 "$app"; echo "exit $?"
+          done
+          sudo security authorizationdb write com.apple.trust-settings.admin allow
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain .github/signing-check/test-root.pem; echo "trusted the test root: $?"
+          bad=0
+          for app in $apps Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex Tiny/Payload/Tiny.app/Frameworks/TinyKit.framework Tiny/Payload/Tiny.app/Frameworks/libswiftTiny.dylib; do
+            echo "=== $app, with the test root trusted: everything must pass"
+            codesign --verify --deep --strict --verbose=4 "$app" || bad=1
+          done
+          for change in TinyPack_TinyPack.bundle/hello.txt "café & co.txt" Info.plist PlugIns/TinyWidget.appex/Info.plist embedded.mobileprovision; do
+            rm -rf broken.app && cp -R Tiny/Payload/Tiny.app broken.app && echo x >> "broken.app/$change"
+            codesign --verify --deep --strict broken.app 2> why && { echo "a change to $change went unnoticed"; bad=1; } || echo "a change to $change is caught: $(head -1 why)"
+          done
+          rm -rf broken.app && cp -R Tiny/Payload/Tiny.app broken.app && printf x | dd of=broken.app/Tiny bs=1 seek=20000 conv=notrunc 2> /dev/null
+          codesign --verify --strict broken.app 2> why && { echo "a change to the code went unnoticed"; bad=1; } || echo "a change to the code is caught: $(head -1 why)"
+          exit $bad
+      - name: What codesign reads
+        if: always()
+        run: |
+          set +e
+          for b in Grader/Payload/Grader.app Tiny/Payload/Tiny.app Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex Tiny/Payload/Tiny.app/Frameworks/TinyKit.framework Tiny/Payload/Tiny.app/Frameworks/libswiftTiny.dylib; do
+            echo "=== $b"; codesign -dvvvv -r- "$b" 2>&1
+            echo "--- entitlements (XML)"; codesign -d --entitlements - --xml "$b" 2> /dev/null | plutil -p -
+            echo "--- entitlements (DER)"; codesign -d --entitlements - --der "$b" 2> /dev/null
+          done
+          for p in Tiny/Payload/Tiny.app Grader/Payload/Grader.app; do security cms -D -i $p/embedded.mobileprovision 2> /dev/null | plutil -extract Name raw -; done
+          dwarfdump --uuid Tiny/Payload/Tiny.app/Tiny Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex/TinyWidget Tiny/Payload/Tiny.app/Frameworks/TinyKit.framework/TinyKit Grader/Payload/Grader.app/Grader; ls Tiny/Symbols unsigned/Grader.xcarchive/Symbols
+      - name: The same bundles, signed by Apple's codesign
+        if: always()
+        # Ad hoc, so without any key: flags, team and certificate differ, the rest should not.
+        run: |
+          set +e
+          compare() {
+            rm -rf ref && cp -R "$1" ref
+            b=ref${2:+/$2}; mine=$1${2:+/$2}
+            codesign -d --entitlements - --xml "$mine" 2> /dev/null > ent.plist
+            codesign -f -s - --timestamp=none $([ -s ent.plist ] && echo --entitlements ent.plist) "$b"
+            echo "=== $mine"
+            [ -f "$b/_CodeSignature/CodeResources" ] && { cmp "$b/_CodeSignature/CodeResources" "$mine/_CodeSignature/CodeResources" && echo "CodeResources: identical, byte for byte" || diff "$b/_CodeSignature/CodeResources" "$mine/_CodeSignature/CodeResources" | head -40; }
+            diff <(codesign -dvvvvvv "$b" 2>&1) <(codesign -dvvvvvv "$mine" 2>&1)
+          }
+          compare Grader/Payload/Grader.app
+          compare Tiny/Payload/Tiny.app
+          compare Tiny/Payload/Tiny.app PlugIns/TinyWidget.appex
+          compare Tiny/Payload/Tiny.app Frameworks/TinyKit.framework
+          compare Tiny/Payload/Tiny.app Frameworks/libswiftTiny.dylib
+      - name: What Xcode's own export does
+        if: always()
+        # It can't finish without an Apple certificate; this records how far it gets, and the
+        # folder names and commands that are written into Xcode's exporter.
+        run: |
+          set +e
+          cat > options.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string><key>destination</key><string>export</string>
+            <key>signingStyle</key><string>manual</string><key>teamID</key><string>TEST123456</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>com.chrsle.grader</key><string>Throwaway test com.chrsle.grader</string></dict>
+          </dict></plist>
+          EOF
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          cp Grader/Payload/Grader.app/embedded.mobileprovision "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/test.mobileprovision"
+          xcodebuild -exportArchive -archivePath unsigned/Grader.xcarchive -exportOptionsPlist options.plist -exportPath export 2>&1 | tail -15
+          find export -type f 2> /dev/null | head -40
+          find /Applications/Xcode.app/Contents -type f \( -path '*IDEDistribution*' -o -path '*IDEFoundation.framework/Versions/A/IDEFoundation' \) -size +100k 2> /dev/null | while read -r f; do
+            echo "-- $f"; strings -a "$f" | grep -E 'symbolsPackageDir|noTextInSOD|SwiftSupport|^Symbols$|^Payload$|WatchKitSupport|MessagesApplicationExtensionSupport|beta-reports-active|--timestamp|generate-entitlement-der|strip-swift' | sort -u | head -30
+          done
+          exit 0
