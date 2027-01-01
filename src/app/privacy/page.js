@@ -33,7 +33,7 @@ export default function Privacy() {
       <ul className="list-disc pl-6 space-y-2">
         <li>It asks before anything is sent to OpenAI. You can say no, and you can change your mind in Settings.</li>
         <li>It has no account and never asks for your name or a student&apos;s name.</li>
-        <li>Answer keys and results are kept on your iPhone, not on our server. Delete them in the app, or delete the app.</li>
+        <li>Answer keys and results are kept on your iPhone, and in your own iPhone backup if you have one, not on our server. Delete them in Settings, or delete the app.</li>
         <li>
           Our server keeps a count of how many checks you have used each month ({plan.freeChecksPerMonth} are free). The count
           is filed under a scrambled code made from the App Store&apos;s ID for your download, and is deleted within four months.

@@ -30,3 +30,18 @@ jobs:
       - name: Build without any secrets
         run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+
+  app-core:
+    name: iPhone app's rules (Swift on Linux)
+    runs-on: ubuntu-24.04
+    container: swift:6.1
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path ios/Core
+      - name: A release without the site's address is refused
+        run: |
+          for bad in "" https://REPLACE-WITH-YOUR-SITE http://grader.example.org; do
+            if ios/scripts/check-site.sh "$bad"; then echo "::error::accepted \"$bad\""; exit 1; fi
+          done
+          ios/scripts/check-site.sh https://grader.example.org

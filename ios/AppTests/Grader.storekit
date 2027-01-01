@@ -1,0 +1,44 @@
+{
+  "identifier": "7D1E5A90",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21620001",
+      "localizations": [],
+      "name": "Grader Plus",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6760000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Check up to 1,000 papers a month.",
+              "displayName": "Grader Plus",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.chrsle.grader.plus.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Grader Plus Monthly",
+          "subscriptionGroupID": "21620001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

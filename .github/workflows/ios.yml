@@ -1,0 +1,101 @@
+name: iPhone app
+
+# macOS minutes cost ten times Linux ones, so this runs only when the app itself changes, and
+# only the newest push finishes. The app's rules are tested on Linux in ci.yml.
+on:
+  push:
+    paths:
+      - "ios/App/**"
+      - "ios/AppTests/**"
+      - "ios/UITests/**"
+      - "ios/Core/Sources/**"
+      - "ios/Core/Package.swift"
+      - "ios/Config/**"
+      - "ios/scripts/**"
+      - "ios/project.yml"
+      - "shared/app-plan.json"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Build, tests and screenshots
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build for release, and check what is in the app
+        # An address that can't exist, because the real one may not be set yet.
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project Grader.xcodeproj -scheme Grader -configuration Release \
+            -derivedDataPath build -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO GRADER_SITE=https://grader.invalid 2>&1 \
+            | tee build.log | grep -E "error: |/ios/(App|Core)/.*warning: |BUILD (SUCCEEDED|FAILED)"
+          app=build/Build/Products/Release-iphonesimulator/Grader.app
+          for file in Grader Info.plist Assets.car PrivacyInfo.xcprivacy app-plan.json; do
+            test -e "$app/$file" || { echo "::error::$file is missing from Grader.app"; exit 1; }
+          done
+          test "$(plutil -extract GraderSite raw "$app/Info.plist")" = https://grader.invalid
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$(plutil -extract bundleId raw "$app/app-plan.json")"
+          if grep -q GRADER_DEMO "$app/Grader"; then echo "::error::test code is in the Release app"; exit 1; fi
+      - name: Purchase, page reading and UI tests, with screenshots
+        if: success() || failure()
+        # A 6.9-inch iPhone, the screenshot size the App Store asks for. On iOS 26.2, not the
+        # newest: StoreKit's test store fails from the command line on iOS 26.4 and 26.5.
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          phones = [d["udid"] for runtime, found in json.load(sys.stdin)["devices"].items() if runtime.endswith("iOS-26-2") for d in found if d["name"] == "iPhone 17 Pro Max"]
+          print(phones[0] if phones else "")')
+          [ -n "$udid" ] || { echo "::error::this runner has no iPhone 17 Pro Max simulator on iOS 26.2"; exit 1; }
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          xcodebuild test -project Grader.xcodeproj -scheme Grader -derivedDataPath build \
+            -resultBundlePath TestResults.xcresult -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee test.log | grep -E "Test Case .*(passed|failed)|error:|Executed [0-9]+ test"
+          # A green run must have executed tests, not merely found none.
+          grep -qE "Executed [1-9][0-9]* tests?, with 0 failures" test.log || { echo "::error::no tests ran"; exit 1; }
+      - name: Export the screenshots
+        if: success() || failure()
+        run: |
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path attachments
+          mkdir -p screenshots
+          # Attachments are saved under IDs; the manifest has the names the tests gave them.
+          python3 - <<'PY'
+          import json, re, shutil
+          for test in json.load(open("attachments/manifest.json")):
+              for item in test.get("attachments", []):
+                  name = re.sub(r"_\d+_[0-9A-F-]{36}", "", item["suggestedHumanReadableName"])
+                  if name.endswith(".png"): shutil.copy("attachments/" + item["exportedFileName"], "screenshots/" + name)
+          PY
+          ls screenshots
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: screenshots
+          path: ios/screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: ios/*.log
+          if-no-files-found: ignore

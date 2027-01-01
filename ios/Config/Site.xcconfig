@@ -1,0 +1,4 @@
+// The address of your deployed Grader website, which is also the app's server. A Release
+// build stops with an error until this is changed.
+// An xcconfig file reads // as a comment, hence the $() in the address.
+GRADER_SITE = https:/$()/REPLACE-WITH-YOUR-SITE
