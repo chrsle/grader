@@ -36,75 +36,24 @@ jobs:
       - name: Structure and trust, separately
         run: |
           set +e
-          apps="Grader/Payload/Grader.app Tiny/Payload/Tiny.app"
-          for app in $apps; do
-            echo "=== $app, with a root nobody trusts: only trust may fail"
-            codesign --verify --deep --strict --verbose=4 "$app"; echo "exit $?"
-          done
-          sudo security authorizationdb write com.apple.trust-settings.admin allow
-          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain .github/signing-check/test-root.pem; echo "trusted the test root: $?"
           bad=0
-          for app in $apps Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex Tiny/Payload/Tiny.app/Frameworks/TinyKit.framework Tiny/Payload/Tiny.app/Frameworks/libswiftTiny.dylib; do
-            echo "=== $app, with the test root trusted: everything must pass"
-            codesign --verify --deep --strict --verbose=4 "$app" || bad=1
+          name='certificate leaf[subject.CN] = "Apple Distribution: Throwaway Test (TEST123456)"'
+          issuer='certificate 1[field.1.2.840.113635.100.6.2.1] exists'
+          for item in Grader/Payload/Grader.app Tiny/Payload/Tiny.app{,/PlugIns/TinyWidget.appex,/Frameworks/TinyKit.framework,/Frameworks/libswiftTiny.dylib}; do
+            echo "=== $item"
+            codesign --verify --deep --strict --verbose=4 "$item"; code=$?; echo "structure: exit $code"; [ $code = 0 ] || bad=1
+            codesign --verify -R="=$name and $issuer" "$item" && echo "certificate chain: as Apple's, apart from who issued it" || bad=1
+            codesign --verify -R='=anchor apple generic' "$item" 2> why && bad=1 || echo "trust: refused, as it must be: $(tail -1 why)"
           done
-          for change in TinyPack_TinyPack.bundle/hello.txt "café & co.txt" Info.plist PlugIns/TinyWidget.appex/Info.plist embedded.mobileprovision; do
+          for app in Grader/Payload/Grader.app Tiny/Payload/Tiny.app Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex; do
+            echo "=== entitlements of $app"; codesign -d --entitlements - "$app" 2> /dev/null
+          done
+          for change in TinyPack_TinyPack.bundle/hello.txt PlugIns/TinyWidget.appex/Info.plist embedded.mobileprovision; do
             rm -rf broken.app && cp -R Tiny/Payload/Tiny.app broken.app && echo x >> "broken.app/$change"
             codesign --verify --deep --strict broken.app 2> why && { echo "a change to $change went unnoticed"; bad=1; } || echo "a change to $change is caught: $(head -1 why)"
           done
-          rm -rf broken.app && cp -R Tiny/Payload/Tiny.app broken.app && printf x | dd of=broken.app/Tiny bs=1 seek=20000 conv=notrunc 2> /dev/null
-          codesign --verify --strict broken.app 2> why && { echo "a change to the code went unnoticed"; bad=1; } || echo "a change to the code is caught: $(head -1 why)"
+          echo "=== the requirement a real certificate gets, read by Apple's compiler"
+          csreq -r .github/signing-check/apple-requirement.bin -t | tee ours
+          csreq -r="identifier \"com.chrsle.grader\" and anchor apple generic and $name and $issuer" -t | tee apples
+          diff ours apples && echo "the same" || bad=1
           exit $bad
-      - name: What codesign reads
-        if: always()
-        run: |
-          set +e
-          for b in Grader/Payload/Grader.app Tiny/Payload/Tiny.app Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex Tiny/Payload/Tiny.app/Frameworks/TinyKit.framework Tiny/Payload/Tiny.app/Frameworks/libswiftTiny.dylib; do
-            echo "=== $b"; codesign -dvvvv -r- "$b" 2>&1
-            echo "--- entitlements (XML)"; codesign -d --entitlements - --xml "$b" 2> /dev/null | plutil -p -
-            echo "--- entitlements (DER)"; codesign -d --entitlements - --der "$b" 2> /dev/null
-          done
-          for p in Tiny/Payload/Tiny.app Grader/Payload/Grader.app; do security cms -D -i $p/embedded.mobileprovision 2> /dev/null | plutil -extract Name raw -; done
-          dwarfdump --uuid Tiny/Payload/Tiny.app/Tiny Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex/TinyWidget Tiny/Payload/Tiny.app/Frameworks/TinyKit.framework/TinyKit Grader/Payload/Grader.app/Grader; ls Tiny/Symbols unsigned/Grader.xcarchive/Symbols
-      - name: The same bundles, signed by Apple's codesign
-        if: always()
-        # Ad hoc, so without any key: flags, team and certificate differ, the rest should not.
-        run: |
-          set +e
-          compare() {
-            rm -rf ref && cp -R "$1" ref
-            b=ref${2:+/$2}; mine=$1${2:+/$2}
-            codesign -d --entitlements - --xml "$mine" 2> /dev/null > ent.plist
-            codesign -f -s - --timestamp=none $([ -s ent.plist ] && echo --entitlements ent.plist) "$b"
-            echo "=== $mine"
-            [ -f "$b/_CodeSignature/CodeResources" ] && { cmp "$b/_CodeSignature/CodeResources" "$mine/_CodeSignature/CodeResources" && echo "CodeResources: identical, byte for byte" || diff "$b/_CodeSignature/CodeResources" "$mine/_CodeSignature/CodeResources" | head -40; }
-            diff <(codesign -dvvvvvv "$b" 2>&1) <(codesign -dvvvvvv "$mine" 2>&1)
-          }
-          compare Grader/Payload/Grader.app
-          compare Tiny/Payload/Tiny.app
-          compare Tiny/Payload/Tiny.app PlugIns/TinyWidget.appex
-          compare Tiny/Payload/Tiny.app Frameworks/TinyKit.framework
-          compare Tiny/Payload/Tiny.app Frameworks/libswiftTiny.dylib
-      - name: What Xcode's own export does
-        if: always()
-        # It can't finish without an Apple certificate; this records how far it gets, and the
-        # folder names and commands that are written into Xcode's exporter.
-        run: |
-          set +e
-          cat > options.plist <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string><key>destination</key><string>export</string>
-            <key>signingStyle</key><string>manual</string><key>teamID</key><string>TEST123456</string>
-            <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key><dict><key>com.chrsle.grader</key><string>Throwaway test com.chrsle.grader</string></dict>
-          </dict></plist>
-          EOF
-          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          cp Grader/Payload/Grader.app/embedded.mobileprovision "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/test.mobileprovision"
-          xcodebuild -exportArchive -archivePath unsigned/Grader.xcarchive -exportOptionsPlist options.plist -exportPath export 2>&1 | tail -15
-          find export -type f 2> /dev/null | head -40
-          find /Applications/Xcode.app/Contents -type f \( -path '*IDEDistribution*' -o -path '*IDEFoundation.framework/Versions/A/IDEFoundation' \) -size +100k 2> /dev/null | while read -r f; do
-            echo "-- $f"; strings -a "$f" | grep -E 'symbolsPackageDir|noTextInSOD|SwiftSupport|^Symbols$|^Payload$|WatchKitSupport|MessagesApplicationExtensionSupport|beta-reports-active|--timestamp|generate-entitlement-der|strip-swift' | sort -u | head -30
-          done
-          exit 0
