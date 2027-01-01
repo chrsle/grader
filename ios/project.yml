@@ -18,7 +18,6 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
     DEVELOPMENT_TEAM: YF36CQGD88
-    TARGETED_DEVICE_FAMILY: "1"
 packages:
   GraderCore:
     path: Core
@@ -35,6 +34,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.chrsle.grader
         INFOPLIST_FILE: App/Info.plist
+        # iPhone only. Project-wide it would lose to the "1,2" XcodeGen gives every iOS target.
+        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SUPPORTS_MACCATALYST: false
