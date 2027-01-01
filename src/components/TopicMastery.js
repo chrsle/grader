@@ -26,10 +26,10 @@ const TopicMastery = ({ results }) => {
     <div className="space-y-6">
       {/* Topics Needing Review */}
       {recommendedTopics.length > 0 && (
-        <Card className="border-orange-200 bg-orange-50">
+        <Card className="border-orange-200 bg-orange-50 dark:bg-orange-900/20">
           <CardHeader>
-            <CardTitle className="text-orange-800">Topics Needing Review</CardTitle>
-            <CardDescription className="text-orange-600">
+            <CardTitle className="text-orange-800 dark:text-orange-200">Topics Needing Review</CardTitle>
+            <CardDescription className="text-orange-600 dark:text-orange-300">
               These topics have less than {REVIEW_THRESHOLD}% mastery and should be reviewed
             </CardDescription>
           </CardHeader>

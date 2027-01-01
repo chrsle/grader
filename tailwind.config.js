@@ -13,7 +13,8 @@ module.exports = {
         "gradient-conic":
           "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
       },
-    },
+      // These add to Tailwind's own colors and sizes. Outside `extend` they replaced them,
+      // and every bg-blue-600, bg-white and rounded-full in the site did nothing.
       colors: {
             "border": "hsl(var(--border))",
             "input": "hsl(var(--input))",
@@ -72,6 +73,7 @@ module.exports = {
               }
             }
           }
-},
+    },
+  },
   plugins: [require("tailwindcss-animate")],
 };
