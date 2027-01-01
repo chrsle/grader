@@ -34,6 +34,7 @@ final class FlowTests: AppTestCase {
 
         app.buttons["Check a Paper"].tap()
         photograph()
+        XCTAssertEqual((app.textViews["Text to check"].value as? String)?.hasPrefix("1. 7\n2. 60\n"), true, "a space after each number")
         snapshot("4-look-over")
         app.buttons["Check This Paper"].tap()
         XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 10))

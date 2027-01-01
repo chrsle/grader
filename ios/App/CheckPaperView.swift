@@ -26,7 +26,8 @@ struct CheckPaperView: View {
             Form {
                 Section {
                     PageButtons(sample: ["1. 7", "2. 60", "3. 22", "4. 8", "5. 3.7"]) { text in
-                        work = work.trimmed.isEmpty ? text : "\(work)\n\(text)"
+                        let read = QuestionParser.spaced(text, after: work)
+                        work = work.trimmed.isEmpty ? read : "\(work)\n\(read)"
                     }
                 } header: {
                     Text("Photograph the paper")
@@ -42,7 +43,7 @@ struct CheckPaperView: View {
                 } header: {
                     Text("What will be checked")
                 } footer: {
-                    Text("Fix anything that was read wrong, and delete any names. You can also type the answers, like 1. 12")
+                    Text("Fix anything that was read wrong, and delete any names. You can also type the answers, like \("1. 12".unbroken).")
                 }
                 if let failure {
                     Section {
@@ -132,6 +133,7 @@ struct ConsentView: View {
                 Label("Grader remembers your answer. Change it any time in Settings.", systemImage: "gearshape")
                 Link("Privacy policy", destination: Links.privacy)
             }
+            .labelStyle(.column)
             .padding(24)
         }
         .mainBar {

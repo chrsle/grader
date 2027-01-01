@@ -38,6 +38,7 @@ struct PaperView: View {
                     } }
                 }
             }
+            .listSectionSpacing(.compact)
             .navigationTitle(paper.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,10 +81,10 @@ private struct AnswerRow: View {
                         Button { setMark(mark) } label: { Label(mark.title, systemImage: mark.symbol) }
                     }
                 } label: {
-                    Label(
-                        answer.needsReview ? "Mark it" : answer.mark.title,
-                        systemImage: answer.needsReview ? "questionmark.circle.fill" : answer.mark.symbol
-                    )
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Image(systemName: answer.needsReview ? "questionmark.circle.fill" : answer.mark.symbol)
+                        Text(answer.needsReview ? "Mark it" : answer.mark.title)
+                    }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(answer.needsReview ? Theme.amber : answer.mark.color)
                 }

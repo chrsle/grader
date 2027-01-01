@@ -80,6 +80,7 @@ struct HomeView: View {
                         Label("Photograph a paper. Its text is checked against the key.", systemImage: "2.circle.fill")
                         Label("Go through the marks. AI can be wrong, so you have the last word.", systemImage: "3.circle.fill")
                     }
+                    .labelStyle(.column)
                     .padding(.vertical, 8)
                 }
             } else {

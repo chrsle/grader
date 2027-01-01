@@ -30,7 +30,7 @@ struct KeyEditorView: View {
                 } header: {
                     Text("Photograph the key")
                 } footer: {
-                    Text("Print or write neatly, one question to a line, like 1. 3 + 4 = 7. Photos stay on this iPhone.")
+                    Text("Print or write neatly, one question to a line, like \("1. 3 + 4 = 7".unbroken). Photos stay on this iPhone.")
                 }
                 Section {
                     ForEach($key.questions) { $question in QuestionRow(question: $question) }
@@ -70,40 +70,54 @@ struct KeyEditorView: View {
     }
 }
 
+/// Reads like the key itself: 1  3 + 4 =  7.
 private struct QuestionRow: View {
     @Binding var question: KeyQuestion
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric private var numberWidth = 30.0
+    @ScaledMetric private var answerWidth = 96.0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Field(name: "Number", prompt: "1", spoken: "Question number", text: $question.number)
-                .keyboardType(.numbersAndPunctuation)
-            Field(name: "Question", prompt: "Optional", spoken: "Question \(question.number)", text: $question.text, axis: .vertical)
-            Field(name: "Answer", prompt: "Needed", spoken: "Answer to question \(question.number)", text: $question.answer)
-                .fontWeight(.semibold)
+        VStack(alignment: .leading, spacing: 10) {
+            if textSize.isAccessibilitySize {
+                asked
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("Answer").foregroundStyle(.secondary).accessibilityHidden(true)
+                    answer
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    asked
+                    answer.frame(width: answerWidth)
+                }
+            }
             Stepper(count(question.points, "point"), value: $question.points, in: 1...100)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
                 .accessibilityLabel("Points for question \(question.number)")
                 .accessibilityValue(count(question.points, "point"))
         }
-        .multilineTextAlignment(.trailing)
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .padding(.vertical, 4)
     }
-}
 
-/// A field with its name beside it. Not LabeledContent: inside one, the spoken label that
-/// says which question this is couldn't be found.
-private struct Field: View {
-    let name: String
-    let prompt: String
-    let spoken: String
-    @Binding var text: String
-    var axis = Axis.horizontal
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(name).fontWeight(.regular).accessibilityHidden(true)
-            TextField(prompt, text: $text, axis: axis).accessibilityLabel(spoken)
+    private var asked: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            TextField("1", text: $question.number)
+                .keyboardType(.numbersAndPunctuation)
+                .foregroundStyle(.secondary)
+                .frame(width: numberWidth)
+                .accessibilityLabel("Question number")
+            TextField("Question (optional)", text: $question.text, axis: .vertical)
+                .accessibilityLabel("Question \(question.number)")
         }
+    }
+
+    private var answer: some View {
+        TextField("Answer", text: $question.answer)
+            .fontWeight(.semibold)
+            .multilineTextAlignment(.trailing)
+            .accessibilityLabel("Answer to question \(question.number)")
     }
 }
