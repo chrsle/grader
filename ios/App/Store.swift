@@ -8,12 +8,8 @@ import StoreKit
 @MainActor
 @Observable
 final class Store {
-    enum Offer {
-        case loading, unavailable
-        case ready(Product)
-    }
-
-    private(set) var offer = Offer.loading
+    /// What's for sale, in the order the plan lists it. Nil while loading, empty if the App Store had none.
+    private(set) var products: [Product]?
     private(set) var isWorking = false
     /// Something to tell the person about their purchase.
     private(set) var message: String?
@@ -22,11 +18,11 @@ final class Store {
 
     var isSubscribed: Bool { subscription != nil }
 
-    @ObservationIgnored private let productID: String
+    @ObservationIgnored private let productIDs: [String]
     @ObservationIgnored private var updates: Task<Void, Never>?
 
-    init(productID: String) {
-        self.productID = productID
+    init(productIDs: [String]) {
+        self.productIDs = productIDs
         // Renewals, refunds, Ask to Buy approvals and purchases made elsewhere arrive here.
         updates = Task { [weak self] in
             for await update in Transaction.updates {
@@ -41,21 +37,18 @@ final class Store {
     func refresh() async {
         var signed: String?
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result, transaction.productID == productID {
+            if case .verified(let transaction) = result, productIDs.contains(transaction.productID) {
                 signed = result.jwsRepresentation
             }
         }
         subscription = signed
     }
 
-    func loadOffer() async {
-        if case .ready = offer { return }
-        offer = .loading
-        if let product = try? await Product.products(for: [productID]).first {
-            offer = .ready(product)
-        } else {
-            offer = .unavailable
-        }
+    func loadProducts() async {
+        if products?.isEmpty == false { return }
+        products = nil
+        let found = (try? await Product.products(for: productIDs)) ?? []
+        products = productIDs.compactMap { id in found.first { $0.id == id } }
     }
 
     func buy(_ product: Product) async {
@@ -112,20 +105,5 @@ final class Store {
         } catch {
             message = "The App Store couldn't do that. Nothing was unlocked. Please try again."
         }
-    }
-}
-
-extension Product {
-    /// "$4.99 a month", with both parts from the App Store.
-    var priceText: String {
-        guard let period = subscription?.subscriptionPeriod else { return displayPrice }
-        let unit = switch period.unit {
-        case .day: "day"
-        case .week: "week"
-        case .month: "month"
-        case .year: "year"
-        @unknown default: "period"
-        }
-        return period.value == 1 ? "\(displayPrice) a \(unit)" : "\(displayPrice) every \(period.value) \(unit)s"
     }
 }

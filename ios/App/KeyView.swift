@@ -15,12 +15,6 @@ struct KeyView: View {
     var body: some View {
         if let key = grader.key(id) {
             List {
-                Section {
-                    Button("Check a Paper") { isChecking = true }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
                 if !key.papers.isEmpty {
                     Section {
                         ForEach(key.papers.reversed()) { paper in
@@ -42,6 +36,10 @@ struct KeyView: View {
                     }
                 }
             }
+            .mainBar {
+                Button { isChecking = true } label: { WideLabel("Check a Paper") }
+                    .mainButton()
+            }
             .navigationTitle(key.title)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -54,7 +52,7 @@ struct KeyView: View {
                         }
                         Button(role: .destructive) { isDeleting = true } label: { Label("Delete key and papers", systemImage: "trash") }
                     } label: {
-                        Label("More", systemImage: "ellipsis.circle")
+                        Label("More", systemImage: "ellipsis")
                     }
                 }
             }

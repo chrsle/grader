@@ -7,7 +7,7 @@
 name: Grader
 options:
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "26.0"
   developmentLanguage: en
 configFiles:
   Debug: Config/Site.xcconfig

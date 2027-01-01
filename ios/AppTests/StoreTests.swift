@@ -18,18 +18,31 @@ final class StoreTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
-        store = Store(productID: Links.plan.subscriptionProductId)
+        store = Store(productIDs: Links.plan.subscriptionProductIds)
     }
 
     override func tearDown() async throws {
         session.clearTransactions()
     }
 
-    func testThePlanTheServerEnforcesIsForSale() async throws {
-        let product = try await product()
-        XCTAssertEqual(product.type, .autoRenewable)
-        XCTAssertEqual(product.priceText, "\(product.displayPrice) a month")
+    func testThePlansTheServerEnforcesAreForSaleYearlyFirst() async throws {
+        await store.loadProducts()
+        let products = try XCTUnwrap(store.products)
+        XCTAssertEqual(products.map(\.id), Links.plan.subscriptionProductIds)
+        XCTAssertEqual(products.map(\.priceText), ["$39.99 a year", "$6.99 a month"])
         XCTAssertEqual(Bundle.main.bundleIdentifier, Links.plan.bundleId)
+    }
+
+    func testOnlyTheYearlyPlanStartsFreeAndOnlyOnce() async throws {
+        let yearly = try await product()
+        let subscription = try XCTUnwrap(yearly.subscription)
+        XCTAssertEqual(subscription.introductoryOffer?.paymentMode, .freeTrial)
+        XCTAssertNil(store.products?.last?.subscription?.introductoryOffer)
+        let before = await subscription.isEligibleForIntroOffer
+        XCTAssertTrue(before)
+        await store.buy(yearly)
+        let after = await subscription.isEligibleForIntroOffer
+        XCTAssertFalse(after)
     }
 
     func testBuyingGivesTheServerApplesSignedRecord() async throws {
@@ -39,7 +52,7 @@ final class StoreTests: XCTestCase {
         XCTAssertTrue(store.isSubscribed)
         XCTAssertNil(store.message)
 
-        let relaunched = Store(productID: Links.plan.subscriptionProductId)
+        let relaunched = Store(productIDs: Links.plan.subscriptionProductIds)
         XCTAssertFalse(relaunched.isSubscribed, "a subscription is read from StoreKit, never assumed")
         await relaunched.refresh()
         let signed = try XCTUnwrap(relaunched.subscription)
@@ -75,10 +88,7 @@ final class StoreTests: XCTestCase {
     }
 
     private func product() async throws -> Product {
-        await store.loadOffer()
-        guard case .ready(let product) = store.offer else { throw NoProduct() }
-        return product
+        await store.loadProducts()
+        return try XCTUnwrap(store.products?.first)
     }
-
-    private struct NoProduct: Error {}
 }

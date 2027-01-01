@@ -8,7 +8,7 @@ struct GraderApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        let store = Store(productID: Links.plan.subscriptionProductId)
+        let store = Store(productIDs: Links.plan.subscriptionProductIds)
         _store = State(initialValue: store)
         _grader = State(initialValue: Self.makeModel(store))
     }

@@ -19,11 +19,11 @@
         "explanation": "The checker skipped this question. Please mark it yourself.", "points": 1
       }
     ],
-    "allowance": { "plan": "free", "used": 1, "limit": 20, "resetsAt": "2027-02-01T00:00:00Z" }
+    "allowance": { "plan": "free", "used": 1, "limit": 5, "resetsAt": "2027-02-01T00:00:00Z" }
   },
   "refusal": {
     "error": "You have used all your checks for this month.",
     "code": "allowance_used",
-    "allowance": { "plan": "free", "used": 20, "limit": 20, "resetsAt": "2027-02-01T00:00:00Z" }
+    "allowance": { "plan": "free", "used": 5, "limit": 5, "resetsAt": "2027-02-01T00:00:00Z" }
   }
 }

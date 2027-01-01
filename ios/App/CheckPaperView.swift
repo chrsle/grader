@@ -44,26 +44,6 @@ struct CheckPaperView: View {
                 } footer: {
                     Text("Fix anything that was read wrong, and delete any names. You can also type the answers, like 1. 12")
                 }
-                Section {
-                    Button { start() } label: {
-                        if isChecking {
-                            HStack(spacing: 10) {
-                                ProgressView().tint(.white)
-                                Text("Checking…")
-                            }
-                        } else {
-                            Text("Check This Paper")
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(work.trimmed.isEmpty)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                } footer: {
-                    Text(grader.allowanceText(isSubscribed: store.isSubscribed))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
-                }
                 if let failure {
                     Section {
                         Text(failure.message).foregroundStyle(Theme.red)
@@ -74,6 +54,14 @@ struct CheckPaperView: View {
                         }
                     }
                 }
+            }
+            .mainBar {
+                Text(grader.allowanceText(isSubscribed: store.isSubscribed))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button { start() } label: { WideLabel(isChecking ? "Checking…" : "Check This Paper", isWorking: isChecking) }
+                    .mainButton()
+                    .disabled(work.trimmed.isEmpty)
             }
             .disabled(isChecking)
             .scrollDismissesKeyboard(.interactively)
@@ -146,16 +134,12 @@ struct ConsentView: View {
             }
             .padding(24)
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 14) {
-                Button("Allow") { answer(true) }
-                    .buttonStyle(PrimaryButtonStyle())
-                Button("Not Now") { answer(false) }
-                    .font(.headline)
-            }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
-            .background(.bar)
+        .mainBar {
+            Button { answer(true) } label: { WideLabel("Allow") }
+                .mainButton()
+            Button { answer(false) } label: { WideLabel("Not Now") }
+                .buttonStyle(.glass)
+                .controlSize(.large)
         }
     }
 }

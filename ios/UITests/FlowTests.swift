@@ -19,7 +19,7 @@ final class FlowTests: AppTestCase {
         app.buttons["Not Now"].tap()
         XCTAssertTrue(app.buttons["Check This Paper"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.navigationBars["Paper 1"].waitForExistence(timeout: 4))
-        XCTAssertTrue(text(containing: "20 free checks a month").exists, "the server hasn't heard from us, so there is no count yet")
+        XCTAssertTrue(text(containing: "5 free checks a month").exists, "the server hasn't heard from us, so there is no count yet")
 
         app.buttons["Check This Paper"].tap()
         XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 10))
@@ -52,7 +52,10 @@ final class FlowTests: AppTestCase {
         XCTAssertTrue(text(containing: "Paper 1").waitForExistence(timeout: 10))
         snapshot("2-papers")
         goBack()
-        XCTAssertTrue(text(containing: "16 of 20 checks left").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(containing: "1 of 5 checks left").waitForExistence(timeout: 10))
+        snapshot("home")
+        XCUIDevice.shared.press(.home)
+        snapshot("icon")
         snapshot("home")
 
         app.buttons["Settings"].tap()
@@ -72,7 +75,7 @@ final class FlowTests: AppTestCase {
         appStore.clearTransactions()
         defer { appStore.clearTransactions() }
 
-        launch(checksUsed: 20)
+        launch(checksUsed: 5)
         makeKey(named: "Warm-up quiz")
         app.buttons["Check a Paper"].tap()
         photograph()
@@ -80,20 +83,47 @@ final class FlowTests: AppTestCase {
         XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 10))
         app.buttons["Allow"].tap()
 
-        let subscribe = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Subscribe for'")).firstMatch
-        XCTAssertTrue(subscribe.waitForExistence(timeout: 30))
+        let trial = app.buttons["Start Free Trial"]
+        XCTAssertTrue(trial.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["7 days free, then $39.99 a year"].exists)
         XCTAssertTrue(app.buttons["Restore Purchases"].exists)
         snapshot("6-plus")
-        subscribe.tap()
+        // The monthly plan has no trial, and never says it does.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Monthly'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Subscribe"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["$6.99 a month"].exists)
+        XCTAssertFalse(text(containing: "days free").exists)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Yearly'")).firstMatch.tap()
+        trial.tap()
         // The paper that ran into the limit is checked without starting over.
         XCTAssertTrue(app.navigationBars["Paper 1"].waitForExistence(timeout: 30))
+    }
+}
+
+/// The offer comes once, after the first paper, and closing it costs nothing.
+final class OfferTests: AppTestCase {
+    func testTheOfferAfterTheFirstPaper() {
+        launch(checksUsed: 0, "-offeredPlus", "NO")
+        makeKey(named: "Warm-up quiz")
+        app.buttons["Check a Paper"].tap()
+        photograph()
+        app.buttons["Check This Paper"].tap()
+        XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 10))
+        app.buttons["Allow"].tap()
+        XCTAssertTrue(app.navigationBars["Paper 1"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Restore Purchases"].exists, "the marks come first")
+        goBack()
+        XCTAssertTrue(app.buttons["Restore Purchases"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text(containing: "you can check 5 papers a month").exists, "what stays free is said")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["Check a Paper"].waitForExistence(timeout: 10))
     }
 }
 
 /// Run by itself after CI switches the simulator to dark mode: it ignores a test that asks.
 final class DarkModeLargeTextTests: AppTestCase {
     func testCheckingAPaper() {
-        launch(checksUsed: 0, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        launch(checksUsed: 0, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL", "-offeredPlus", "NO")
         snapshot("dark-welcome")
         makeKey(named: "Quiz", snapshot: "dark-key")
         app.buttons["Check a Paper"].tap()
@@ -107,6 +137,9 @@ final class DarkModeLargeTextTests: AppTestCase {
         app.buttons["Allow"].tap()
         XCTAssertTrue(app.navigationBars["Paper 1"].waitForExistence(timeout: 20))
         snapshot("dark-marks")
+        goBack()
+        XCTAssertTrue(app.buttons["Restore Purchases"].waitForExistence(timeout: 10))
+        snapshot("dark-plus")
     }
 }
 
@@ -120,7 +153,8 @@ class AppTestCase: XCTestCase {
 
     func launch(checksUsed: Int, _ arguments: String...) {
         app.launchEnvironment["GRADER_DEMO_CHECKS_USED"] = String(checksUsed)
-        app.launchArguments = arguments
+        // Later arguments win, so a test about the offer can ask for it.
+        app.launchArguments = ["-offeredPlus", "YES", "-askedForReview", "YES"] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["New Answer Key"].waitForExistence(timeout: 20))
     }

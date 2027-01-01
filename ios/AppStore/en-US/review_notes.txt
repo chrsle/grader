@@ -1,4 +1,4 @@
-No account or sign-in is needed. Every download gets 20 free checks a month, so everything can be tried without buying.
+No account or sign-in is needed. Every download gets 5 free checks a month, so everything can be tried without buying.
 
 HOW TO TRY IT
 1. Write or print a page with a few numbered sums, such as: 1. 3 + 4 = 7
@@ -12,4 +12,4 @@ Photos are read on the iPhone with Apple's Vision framework and never leave it. 
 The app is for teachers and other adults, not for children. It asks for no names, and reminds the teacher to cover students' names.
 
 IN-APP PURCHASE
-Grader Plus (com.chrsle.grader.plus.monthly) is a monthly auto-renewable subscription that raises the allowance from 20 to 1,000 checks a month. To reach it: Settings (gear on the first screen) > Get Grader Plus. Restore Purchases is on the same screen and in Settings.
+Grader Plus is an auto-renewable subscription that raises the allowance from 5 to 1,000 checks a month: yearly with a 7-day free trial (com.chrsle.grader.plus.yearly), or monthly (com.chrsle.grader.plus.monthly). To reach it: Settings (gear on the first screen) > Get Grader Plus. It is also offered once after the first checked paper, and when the free checks run out. Close is always at the top. Restore Purchases is on the same screen and in Settings.

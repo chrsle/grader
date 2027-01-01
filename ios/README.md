@@ -1,6 +1,6 @@
 # Grader for iPhone
 
-Photograph an answer key, photograph a paper, go through the suggested marks. Native SwiftUI, iOS 17 and later.
+Photograph an answer key, photograph a paper, go through the suggested marks. Native SwiftUI with Liquid Glass, iOS 26 and later.
 
 - `Core/`: everything that isn't a screen, StoreKit or the camera. Builds and is tested on Linux too.
 - `App/`: the screens, StoreKit (`Store.swift`) and on-device text recognition (`PageReader.swift`).
@@ -34,6 +34,17 @@ on the iPhone.
 There is no account. Each request carries two records signed by Apple: one for the download, one for the subscription. The
 server verifies both, so the phone is never trusted about what it may do.
 
+## Selling
+
+`Paywall.swift` is the purchase screen, and `PaywallView.swift` its words. What it does follows the 2026 figures from
+[RevenueCat](https://www.revenuecat.com/state-of-subscription-apps) and
+[Adapty](https://adapty.io/state-of-in-app-subscriptions-report/): most trials start on the day of install, trials of 5 to 9
+days turn into payment more often than shorter ones, and yearly plans earn the most per install. So the offer comes once
+after the first checked paper, and again when the free checks run out, with the yearly plan chosen and 7 days free.
+
+Keep the amount charged the largest price on the screen, the date of the first charge, and the Close button. Apple requires
+the first ([subscriptions](https://developer.apple.com/app-store/subscriptions/)); all three keep refunds and bad ratings down.
+
 Left out of this version: class rosters and analytics, practice problems, topic breakdowns, and key templates. Those are on
 the website.
 
@@ -43,8 +54,11 @@ Do the website's steps in [the main README](../README.md) first. Then:
 
 1. Put your site's address in `Config/Site.xcconfig`. A Release build refuses the placeholder.
 2. Register the bundle ID `com.chrsle.grader` and create the app in App Store Connect.
-3. Create a subscription group "Grader Plus" with one monthly subscription, product ID `com.chrsle.grader.plus.monthly`.
-   The listing is written for any price; $4.99 was used in testing. Leave Billing Grace Period off: the server stops at the
+3. Create a subscription group "Grader Plus" with two subscriptions at the same level:
+   - `com.chrsle.grader.plus.yearly`, $39.99, with a 7-day free trial as its introductory offer.
+   - `com.chrsle.grader.plus.monthly`, $6.99.
+
+   The app shows whatever prices and trial you set there. Leave Billing Grace Period off: the server stops at the
    paid-until date.
 4. Put the app's Apple ID (App Information) in the server's `APP_STORE_APP_ID`.
 5. Fill in the listing from `AppStore/`, with the screenshots from the latest "iPhone app" run. You also need a support URL.

@@ -1,4 +1,5 @@
 import GraderCore
+import StoreKit
 import SwiftUI
 
 enum Screen: Hashable {
@@ -12,6 +13,10 @@ struct HomeView: View {
     @State private var path: [Screen] = []
     @State private var isAddingKey = false
     @State private var isShowingSettings = false
+    @State private var isOfferingPlus = false
+    @AppStorage("offeredPlus") private var offeredPlus = false
+    @AppStorage("askedForReview") private var askedForReview = false
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -45,6 +50,22 @@ struct HomeView: View {
             KeyEditorView(key: AnswerKey(name: "", questions: [])) { path = [.key($0.id)] }
         }
         .sheet(isPresented: $isShowingSettings) { SettingsView() }
+        .sheet(isPresented: $isOfferingPlus) { PaywallView() }
+        .onChange(of: path) { old, new in
+            if case .paper = old.last, new.count < old.count { finishedLookingOver() }
+        }
+    }
+
+    /// Going back from a paper is the one time nothing is interrupted. The offer comes once, after the
+    /// first paper shows what the app does. The rating comes once, after a few more.
+    private func finishedLookingOver() {
+        if !offeredPlus, !store.isSubscribed {
+            offeredPlus = true
+            isOfferingPlus = true
+        } else if !askedForReview, grader.library.keys.flatMap(\.papers).count >= 4 {
+            askedForReview = true
+            requestReview()
+        }
     }
 
     private var list: some View {
@@ -75,18 +96,15 @@ struct HomeView: View {
                     }
                 }
             }
-            Section {
-                Button("New Answer Key") { isAddingKey = true }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            } footer: {
-                Text(grader.saveFailed
-                    ? "Your last change couldn't be saved. Check that your iPhone has free space."
-                    : grader.allowanceText(isSubscribed: store.isSubscribed))
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-            }
+        }
+        .mainBar {
+            Text(grader.saveFailed
+                ? "Your last change couldn't be saved. Check that your iPhone has free space."
+                : grader.allowanceText(isSubscribed: store.isSubscribed))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button { isAddingKey = true } label: { WideLabel("New Answer Key") }
+                .mainButton()
         }
     }
 }

@@ -3,7 +3,8 @@ import Foundation
 /// What the app offers, from shared/app-plan.json: the same file the server enforces.
 public struct AppPlan: Codable, Equatable, Sendable {
     public let bundleId: String
-    public let subscriptionProductId: String
+    /// The best value first: the app offers them in this order.
+    public let subscriptionProductIds: [String]
     public let freeChecksPerMonth: Int
     public let plusChecksPerMonth: Int
 }

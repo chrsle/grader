@@ -54,13 +54,13 @@ private func check(_ server: FakeServer, proof: AppStoreProof = proof) async -> 
     #expect(paper.answers.map(\.mark) == [.correct, .incorrect])
     #expect(paper.answers.map(\.needsReview) == [false, true])
     #expect(paper.answers.map(\.points) == [3, 1])
-    #expect(paper.allowance.left == 19)
+    #expect(paper.allowance.left == 4)
     #expect(paper.allowance.resetsAt == Date(timeIntervalSince1970: 1_801_440_000))
 }
 
 @Test func explainsEveryRefusal() async {
     #expect(await check(FakeServer(Contract.json("refusal"), status: 402)) == .failure(.allowanceUsed(
-        Allowance(plan: "free", used: 20, limit: 20, resetsAt: Date(timeIntervalSince1970: 1_801_440_000)))))
+        Allowance(plan: "free", used: 5, limit: 5, resetsAt: Date(timeIntervalSince1970: 1_801_440_000)))))
     #expect(await check(FakeServer(#"{"error":"x","code":"app_not_verified"}"#, status: 401)) == .failure(.appNotVerified))
     #expect(await check(FakeServer(#"{"error":"Busy today.","code":"busy"}"#, status: 503)) == .failure(.refused("Busy today.")))
     #expect(await check(FakeServer("<html>", status: 502)) == .failure(.refused("Grader is having trouble right now. Please try again later.")))
@@ -72,7 +72,7 @@ private func check(_ server: FakeServer, proof: AppStoreProof = proof) async -> 
 
 @Test func asksPermissionBeforeAnythingElse() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
-    let empty = Allowance(plan: "free", used: 20, limit: 20, resetsAt: now + 60)
+    let empty = Allowance(plan: "free", used: 5, limit: 5, resetsAt: now + 60)
     func next(_ mayUseAI: Bool, _ subscribed: Bool, _ allowance: Allowance?, _ date: Date) -> NextStep {
         .decide(mayUseAI: mayUseAI, isSubscribed: subscribed, allowance: allowance, now: date)
     }

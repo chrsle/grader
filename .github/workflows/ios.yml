@@ -51,6 +51,8 @@ jobs:
           for file in Grader Info.plist Assets.car PrivacyInfo.xcprivacy app-plan.json; do
             test -e "$app/$file" || { echo "::error::$file is missing from Grader.app"; exit 1; }
           done
+          test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon \
+            || { echo "::error::Grader.app has no icon"; exit 1; }
           test "$(plutil -extract GraderSite raw "$app/Info.plist")" = https://grader.invalid
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$(plutil -extract bundleId raw "$app/app-plan.json")"
           # iPhone only: an app that also claims iPad needs iPad screenshots and is reviewed on one.

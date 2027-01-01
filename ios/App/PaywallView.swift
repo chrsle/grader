@@ -1,7 +1,7 @@
 import GraderCore
 import SwiftUI
 
-/// Offers Grader Plus. The price and period come from the App Store.
+/// Offers Grader Plus.
 struct PaywallView: View {
     /// Called once the subscription is active, just before this closes.
     var onSubscribed: () -> Void = {}
@@ -11,71 +11,31 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 22) {
-                    Text("Grader Plus")
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    VStack(alignment: .leading, spacing: 14) {
-                        Label("Check up to \(grader.plan.plusChecksPerMonth.formatted()) papers a month", systemImage: "checkmark.circle")
-                        Label("Without it, you get \(grader.plan.freeChecksPerMonth) checks every month", systemImage: "calendar")
-                        Label("Everything else is the same for everyone: keys, marks, grading options and spreadsheets", systemImage: "square.and.arrow.up")
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    offer
-                    if let message = store.message {
-                        Text(message).multilineTextAlignment(.center)
-                    }
-                    Button("Restore Purchases") { Task { await store.restore() } }
-                    HStack(spacing: 24) {
-                        Link("Terms of use", destination: Links.terms)
-                        Link("Privacy policy", destination: Links.privacy)
-                    }
-                    .font(.footnote)
-                }
-                .padding(24)
-                .disabled(store.isWorking)
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
-            }
-        }
+        Paywall(
+            title: "Mark the whole stack",
+            benefits: [
+                .init("Check up to \(grader.plan.plusChecksPerMonth.formatted()) papers a month: every class, every quiz", symbol: "square.stack.3d.up.fill"),
+                .init("A suggested mark and a short reason for every question", symbol: "checkmark.circle.fill"),
+                .init("You have the last word, and marks go straight to a spreadsheet", symbol: "tablecells.fill"),
+            ],
+            note: "Without Grader Plus you can check \(grader.plan.freeChecksPerMonth) papers a month. Your keys and marks stay yours either way.",
+            products: store.products,
+            isWorking: store.isWorking,
+            message: store.message,
+            terms: Links.terms,
+            privacy: Links.privacy,
+            buy: store.buy,
+            restore: store.restore,
+            reload: store.loadProducts
+        )
         .task {
             store.clearMessage()
-            await store.loadOffer()
+            await store.loadProducts()
         }
         .onChange(of: store.isSubscribed) { _, isSubscribed in
             guard isSubscribed else { return }
             onSubscribed()
             dismiss()
-        }
-    }
-
-    @ViewBuilder private var offer: some View {
-        switch store.offer {
-        case .loading:
-            ProgressView("Getting the price…")
-        case .unavailable:
-            Text("The App Store didn't return the price. Check your connection and try again.")
-                .multilineTextAlignment(.center)
-            Button("Try Again") { Task { await store.loadOffer() } }
-                .buttonStyle(PrimaryButtonStyle())
-        case .ready(let product):
-            Button { Task { await store.buy(product) } } label: {
-                if store.isWorking {
-                    ProgressView().tint(.white)
-                } else {
-                    Text("Subscribe for \(product.priceText)")
-                }
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            Text("Renews at \(product.priceText) until you cancel. Cancel at least a day before it renews, in the Settings app under your name, then Subscriptions. Payment is charged to your Apple Account.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
         }
     }
 }

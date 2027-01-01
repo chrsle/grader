@@ -1,6 +1,9 @@
 {
   "bundleId": "com.chrsle.grader",
-  "subscriptionProductId": "com.chrsle.grader.plus.monthly",
-  "freeChecksPerMonth": 20,
+  "subscriptionProductIds": [
+    "com.chrsle.grader.plus.yearly",
+    "com.chrsle.grader.plus.monthly"
+  ],
+  "freeChecksPerMonth": 5,
   "plusChecksPerMonth": 1000
 }

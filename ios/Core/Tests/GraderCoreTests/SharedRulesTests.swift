@@ -55,8 +55,8 @@ struct ScoringCase: Decodable {
     }
 }
 
-@Test func thePlanMatchesTheProductForSale() throws {
+@Test func thePlanMatchesTheProductsForSale() throws {
     let plan = try Shared.load("app-plan", as: AppPlan.self)
-    #expect(plan.subscriptionProductId.hasPrefix(plan.bundleId + "."))
+    #expect(plan.subscriptionProductIds == ["yearly", "monthly"].map { "\(plan.bundleId).plus.\($0)" })
     #expect(plan.freeChecksPerMonth > 0 && plan.freeChecksPerMonth < plan.plusChecksPerMonth)
 }

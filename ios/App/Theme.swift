@@ -48,19 +48,3 @@ extension Mark {
         }
     }
 }
-
-struct PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .foregroundStyle(.white)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: 28)
-            .padding(.vertical, 11)
-            .padding(.horizontal, 16)
-            .background(Theme.button, in: RoundedRectangle(cornerRadius: 10))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
-    }
-}

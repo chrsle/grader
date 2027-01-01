@@ -61,7 +61,7 @@ struct ModelTests {
         #expect(paper.title == "Paper 1")
         #expect(model.paper(paper.id, key: key.id)?.answers.count == 2)
         #expect(try LibraryFile(url: folder.appending(path: "library.json")).load() == model.library)
-        #expect(model.allowanceText(isSubscribed: false, now: now) == "19 of 20 checks left this month.")
+        #expect(model.allowanceText(isSubscribed: false, now: now) == "4 of 5 checks left this month.")
     }
 
     @Test func aFailedCheckSavesNoPaper() async throws {
@@ -76,11 +76,11 @@ struct ModelTests {
         model.update { $0.mayUseAI = true }
         _ = try? await model.check("1. 4", key: key.id)
         #expect(model.nextStep(isSubscribed: false, now: now) == .offerPlus)
-        #expect(model.allowanceText(isSubscribed: false, now: now) == "0 of 20 checks left this month.")
+        #expect(model.allowanceText(isSubscribed: false, now: now) == "0 of 5 checks left this month.")
         #expect(model.nextStep(isSubscribed: true, now: now) == .check)
         #expect(model.allowanceText(isSubscribed: true, now: now) == "1,000 checks a month with Grader Plus.")
         let february = Date(timeIntervalSince1970: 1_801_440_001)
-        #expect(model.allowanceText(isSubscribed: false, now: february) == "20 free checks a month.")
+        #expect(model.allowanceText(isSubscribed: false, now: february) == "5 free checks a month.")
     }
 
     @Test func aFileThatCannotBeOpenedIsLeftAlone() throws {

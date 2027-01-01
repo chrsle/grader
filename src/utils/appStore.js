@@ -43,7 +43,7 @@ export async function identifyAppCaller({ appTransaction, subscription }, now = 
 
   const bought = subscription ? await verify(subscription, 'verifyAndDecodeTransaction') : null;
   const subscribed = bought !== null
-    && bought.productId === plan.subscriptionProductId
+    && plan.subscriptionProductIds.includes(bought.productId)
     && bought.appTransactionId === app.appTransactionId // someone else's receipt doesn't count
     && !bought.revocationDate
     && bought.expiresDate > now;

@@ -35,7 +35,7 @@ const download = (changes = {}, signer = chain) => signToken(signer, {
   appTransactionId: 'download-1', receiptCreationDate: Date.now(), ...changes,
 });
 const subscription = (changes = {}, signer = chain) => signToken(signer, {
-  environment: 'Production', bundleId: plan.bundleId, productId: plan.subscriptionProductId, type: 'Auto-Renewable Subscription',
+  environment: 'Production', bundleId: plan.bundleId, productId: plan.subscriptionProductIds[0], type: 'Auto-Renewable Subscription',
   transactionId: '1', originalTransactionId: '1', appTransactionId: 'download-1', signedDate: Date.now(), expiresDate: Date.now() + 20 * DAY, ...changes,
 });
 const check = async (body = {}) => {
@@ -82,6 +82,10 @@ describe('a subscriber', () => {
     expect((await check({ subscription: subscription() })).allowance).toMatchObject({ plan: 'plus', limit: plan.plusChecksPerMonth });
     const sandbox = { appTransaction: download({ receiptType: 'Sandbox', appAppleId: undefined }), subscription: subscription({ environment: 'Sandbox' }) };
     expect((await check(sandbox)).allowance.plan).toBe('plus');
+  });
+
+  it.each(plan.subscriptionProductIds)('can have either plan: %s', async (productId) => {
+    expect((await check({ subscription: subscription({ productId }) })).allowance.plan).toBe('plus');
   });
 
   it.each([
