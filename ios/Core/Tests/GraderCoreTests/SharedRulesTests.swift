@@ -39,6 +39,12 @@ struct ScoringCase: Decodable {
     }
 }
 
+@Test func spacesTheNumbersOnAPaper() {
+    #expect(QuestionParser.spaced("1.7\n2.60\n3)22\n4. 8\n5.3.7") == "1. 7\n2. 60\n3) 22\n4. 8\n5. 3.7")
+    #expect(QuestionParser.spaced("6.12\n0.5", after: "4. 1\n5. 2") == "6. 12\n0.5", "a second page carries on")
+    #expect(QuestionParser.spaced("2.5 apples") == "2.5 apples", "a decimal stays a decimal")
+}
+
 @Test func scoresLikeTheWebsite() throws {
     let cases = try Shared.load("scoring-cases", as: [ScoringCase].self)
     #expect(cases.count > 5)

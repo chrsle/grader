@@ -34,6 +34,9 @@ function startOfQuestion(line, previous) {
   return Number(match[1]) === Number(previous?.number ?? 0) + 1 ? match : null;
 }
 
+// Photo reading can drop one of the spaces in "48 / 6". A symbol with none, as in "3/4", stays as it is.
+const evenlySpaced = (sum) => sum.replace(/([\d)%])(?:\s+([+\-−×*÷/x])\s*|([+\-−×*÷/x])\s+)(?=[\d(.])/gi, (_, before, a, b) => `${before} ${a ?? b} `);
+
 const NUMBER = /^-?\d[\d.,/]*%?$/;
 
 // Keys often give only the answers ("1. 12") or finish the sum ("1. 3 + 4 = 7").
@@ -45,5 +48,5 @@ function fillAnswer(question) {
   const left = question.text.slice(0, equals).trim();
   const right = question.text.slice(equals + 1).trim();
   const isSum = /^[\d\s+\-−×*÷/().,%^]+$/.test(left.replace(/(\d)\s*x\s*(?=\d)/gi, '$1*'));
-  return equals > 0 && isSum && NUMBER.test(right) ? { ...question, text: `${left} =`, answer: right } : question;
+  return equals > 0 && isSum && NUMBER.test(right) ? { ...question, text: `${evenlySpaced(left)} =`, answer: right } : question;
 }

@@ -11,9 +11,9 @@ public enum QuestionParser {
             let line = raw.trimmed
             if line.isEmpty { continue }
             var rest = line
-            if let start = startOfQuestion(line, after: questions.last) {
+            if let start = startOfQuestion(line, after: questions.last?.number) {
                 questions.append(KeyQuestion(number: start.number))
-                rest = start.rest
+                rest = String(start.rest)
             }
             guard var question = questions.popLast() else { continue }
             var words = rest
@@ -28,16 +28,28 @@ public enum QuestionParser {
         return questions.map(fillAnswer)
     }
 
+    /// The same text with a space after each question's number, so "1.7" isn't taken for a decimal when a
+    /// person looks it over. `earlier` is the text it follows, which says which number comes next.
+    public static func spaced(_ text: String, after earlier: String = "") -> String {
+        var number = parse(earlier).last?.number
+        return text.components(separatedBy: .newlines).map { raw in
+            let line = raw.trimmed
+            guard let start = startOfQuestion(line, after: number) else { return raw }
+            number = start.number
+            return start.rest.isEmpty ? line : "\(String(line[..<start.rest.startIndex]).trimmed) \(start.rest)"
+        }.joined(separator: "\n")
+    }
+
     /// "1.", "1)", "Q1:", "Question 1:", "Problem 1)", "#1."
     ///
     /// Photo reading often loses the space in "2. 3 + 4". So "2.3" starts question 2 when
     /// question 2 is next, and is a decimal anywhere else.
-    private static func startOfQuestion(_ line: String, after previous: KeyQuestion?) -> (number: String, rest: String)? {
+    private static func startOfQuestion(_ line: String, after previous: String?) -> (number: String, rest: Substring)? {
         let pattern = /^(?:Q(?:uestion)?\s*|Problem\s*|#)?([0-9]{1,3})(?:[):]|\.(?=([0-9]?)))\s*(.*)$/.ignoresCase()
         guard let match = line.firstMatch(of: pattern), let number = Int(match.1) else { return nil }
         let digitAfterDot = match.2.map { !$0.isEmpty } ?? false
-        if digitAfterDot, number != (previous.flatMap { Int($0.number) } ?? 0) + 1 { return nil }
-        return (String(number), String(match.3))
+        if digitAfterDot, number != (previous.flatMap { Int($0) } ?? 0) + 1 { return nil }
+        return (String(number), match.3)
     }
 
     /// Keys often give only the answers ("1. 12") or finish the sum ("1. 3 + 4 = 7").
@@ -52,11 +64,16 @@ public enum QuestionParser {
             let left = String(question.text[..<equals]).trimmed
             let right = String(question.text[question.text.index(after: equals)...]).trimmed
             if isSum(left), isNumber(right) {
-                question.text = "\(left) ="
+                question.text = "\(evenlySpaced(left)) ="
                 question.answer = right
             }
         }
         return question
+    }
+
+    /// Photo reading can drop one of the spaces in "48 / 6". A symbol with none, as in "3/4", stays as it is.
+    private static func evenlySpaced(_ sum: String) -> String {
+        sum.replacing(/([0-9)%])(?:\s+([+\-−×*÷\/xX])\s*|([+\-−×*÷\/xX])\s+)(?=[0-9(.])/) { "\($0.1) \($0.2 ?? $0.3 ?? "") " }
     }
 
     private static func isNumber(_ text: String) -> Bool {
