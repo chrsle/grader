@@ -1,83 +1,37 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { GRADE_BOUNDARIES, PERFORMANCE_CHANGE_THRESHOLD } from '../utils/constants';
+import { PERFORMANCE_CHANGE_THRESHOLD } from '../utils/constants';
 
-const ComparativeAnalysis = ({ currentResults, previousResults = [], className = '' }) => {
-  const comparison = useMemo(() => {
-    if (!currentResults || currentResults.length === 0) return null;
+const summarize = (results, passingScore) => {
+  const scores = results.filter(r => r.graded).map(r => r.percentage);
+  if (scores.length === 0) return null;
+  return {
+    average: scores.reduce((a, b) => a + b, 0) / scores.length,
+    highest: Math.max(...scores),
+    lowest: Math.min(...scores),
+    passRate: (scores.filter(s => s >= passingScore).length / scores.length) * 100,
+    count: scores.length,
+  };
+};
 
-    // Calculate current stats
-    const currentScores = currentResults.map(r => {
-      const vr = r.verificationResult || [];
-      const correct = Array.isArray(vr) ? vr.filter(q => q.correct).length : 0;
-      const total = Array.isArray(vr) ? vr.length : 1;
-      return (correct / total) * 100;
-    });
+const ComparativeAnalysis = ({ currentResults, previousResults = [], passingScore, className = '' }) => {
+  const current = summarize(currentResults, passingScore);
+  const previous = summarize(previousResults, passingScore);
+  if (!current) return null;
 
-    const current = {
-      average: currentScores.reduce((a, b) => a + b, 0) / currentScores.length,
-      highest: Math.max(...currentScores),
-      lowest: Math.min(...currentScores),
-      passRate: (currentScores.filter(s => s >= GRADE_BOUNDARIES.D).length / currentScores.length) * 100,
-      count: currentScores.length
-    };
-
-    // Calculate previous stats if available
-    let previous = null;
-    if (previousResults && previousResults.length > 0) {
-      const prevScores = previousResults.map(r => {
-        const vr = r.verificationResult || [];
-        const correct = Array.isArray(vr) ? vr.filter(q => q.correct).length : 0;
-        const total = Array.isArray(vr) ? vr.length : 1;
-        return (correct / total) * 100;
-      });
-
-      previous = {
-        average: prevScores.reduce((a, b) => a + b, 0) / prevScores.length,
-        highest: Math.max(...prevScores),
-        lowest: Math.min(...prevScores),
-        passRate: (prevScores.filter(s => s >= GRADE_BOUNDARIES.D).length / prevScores.length) * 100,
-        count: prevScores.length
-      };
-    }
-
-    // Calculate improvements for each student (if names match)
-    const studentImprovements = [];
-    if (previous) {
-      currentResults.forEach(cr => {
-        const pr = previousResults.find(p => p.studentName === cr.studentName);
-        if (pr) {
-          const currentVr = cr.verificationResult || [];
-          const prevVr = pr.verificationResult || [];
-          const currentScore = Array.isArray(currentVr)
-            ? (currentVr.filter(q => q.correct).length / currentVr.length) * 100
-            : 0;
-          const prevScore = Array.isArray(prevVr)
-            ? (prevVr.filter(q => q.correct).length / prevVr.length) * 100
-            : 0;
-
-          studentImprovements.push({
-            name: cr.studentName,
-            current: currentScore,
-            previous: prevScore,
-            change: currentScore - prevScore
-          });
-        }
-      });
-    }
-
-    return { current, previous, studentImprovements };
-  }, [currentResults, previousResults]);
-
-  if (!comparison) return null;
-
-  const { current, previous, studentImprovements } = comparison;
+  // Students are compared by name, so only people graded under the same name appear.
+  const studentImprovements = currentResults.filter(r => r.graded).flatMap(now => {
+    const before = previousResults.find(r => r.graded && r.studentName === now.studentName);
+    return before ? [{
+      name: now.studentName, current: now.percentage, previous: before.percentage,
+      change: now.percentage - before.percentage,
+    }] : [];
+  });
 
   const renderChange = (currentVal, prevVal, suffix = '%', higherIsBetter = true) => {
-    if (!prevVal) return null;
-    const change = currentVal - prevVal;
+        const change = currentVal - prevVal;
     const isPositive = higherIsBetter ? change > 0 : change < 0;
     const color = isPositive ? 'text-green-600' : change < 0 ? 'text-red-600' : 'text-gray-500';
     const arrow = change > 0 ? '↑' : change < 0 ? '↓' : '→';

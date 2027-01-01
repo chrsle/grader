@@ -5,8 +5,9 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { downloadFile, parseCSVLine, toCSV } from '../utils/exportUtils';
 
-const StudentRoster = ({ students, onStudentsChange, onImport }) => {
+const StudentRoster = ({ students, onStudentsChange }) => {
   const [newStudent, setNewStudent] = useState({ name: '', email: '', studentId: '' });
   const [bulkInput, setBulkInput] = useState('');
   const [showBulkImport, setShowBulkImport] = useState(false);
@@ -40,7 +41,7 @@ const StudentRoster = ({ students, onStudentsChange, onImport }) => {
     const lines = bulkInput.split('\n').filter(line => line.trim());
     const newStudents = lines.map((line, index) => {
       // Support formats: "Name", "Name, Email", "Name, Email, ID", or tab-separated
-      const parts = line.includes('\t') ? line.split('\t') : line.split(',');
+      const parts = line.includes('\t') ? line.split('\t') : parseCSVLine(line);
       return {
         id: Date.now() + index,
         name: parts[0]?.trim() || `Student ${students.length + index + 1}`,
@@ -68,7 +69,7 @@ const StudentRoster = ({ students, onStudentsChange, onImport }) => {
       const startIndex = lines[0]?.toLowerCase().includes('name') ? 1 : 0;
 
       const newStudents = lines.slice(startIndex).map((line, index) => {
-        const parts = line.split(',').map(p => p.trim().replace(/^"|"$/g, ''));
+        const parts = parseCSVLine(line);
         return {
           id: Date.now() + index,
           name: parts[0] || `Student ${students.length + index + 1}`,
@@ -85,18 +86,10 @@ const StudentRoster = ({ students, onStudentsChange, onImport }) => {
   };
 
   const exportRoster = () => {
-    const csv = [
-      'Name,Email,Student ID',
-      ...students.map(s => `"${s.name}","${s.email}","${s.studentId}"`)
-    ].join('\n');
-
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'student_roster.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadFile(toCSV([
+      ['Name', 'Email', 'Student ID'],
+      ...students.map(s => [s.name, s.email, s.studentId]),
+    ]), 'student_roster.csv', 'text/csv');
   };
 
   return (
@@ -104,12 +97,12 @@ const StudentRoster = ({ students, onStudentsChange, onImport }) => {
       <CardHeader>
         <CardTitle>Student Roster</CardTitle>
         <CardDescription>
-          Manage your class roster. Students will be auto-matched during grading.
+          Kept in this browser. When you grade, photos are matched to students in this order: the first photo is student 1, and so on.
         </CardDescription>
       </CardHeader>
       <CardContent>
         {/* Quick Add */}
-        <div className="flex gap-2 mb-4">
+        <div className="flex flex-wrap gap-2 mb-4">
           <Input
             placeholder="Student name"
             value={newStudent.name}
@@ -156,7 +149,7 @@ const StudentRoster = ({ students, onStudentsChange, onImport }) => {
 
         {/* Bulk Import Area */}
         {showBulkImport && (
-          <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+          <div className="mb-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <p className="text-sm text-gray-600 mb-2">
               Paste student list (one per line). Format: Name, Email, ID (comma or tab separated)
             </p>
@@ -180,7 +173,7 @@ Jane Smith, jane@email.com, 12346
         {students.length > 0 ? (
           <div className="border rounded-lg overflow-hidden">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50">
+              <thead className="bg-gray-50 dark:bg-gray-800">
                 <tr>
                   <th className="text-left py-2 px-3">#</th>
                   <th className="text-left py-2 px-3">Name</th>
@@ -191,7 +184,7 @@ Jane Smith, jane@email.com, 12346
               </thead>
               <tbody>
                 {students.map((student, index) => (
-                  <tr key={student.id} className="border-t hover:bg-gray-50">
+                  <tr key={student.id} className="border-t hover:bg-gray-50 dark:hover:bg-gray-800">
                     <td className="py-2 px-3 text-gray-500">{index + 1}</td>
                     <td className="py-2 px-3">
                       {editingId === student.id ? (

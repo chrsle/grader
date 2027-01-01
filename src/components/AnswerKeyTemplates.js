@@ -5,6 +5,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { parseQuestions } from '../utils/questions';
+import { MATH_TOPICS } from '../utils/topicUtils';
 
 const AnswerKeyTemplates = ({ templates = [], onSelectTemplate, onSaveTemplate, onDeleteTemplate }) => {
   const [showCreate, setShowCreate] = useState(false);
@@ -61,35 +63,10 @@ const AnswerKeyTemplates = ({ templates = [], onSelectTemplate, onSaveTemplate, 
   };
 
   const handleImportFromText = (text) => {
-    // Parse text format: "1. Question text\nAnswer: answer"
-    const lines = text.split('\n');
-    const questions = [];
-    let currentQuestion = null;
-
-    lines.forEach(line => {
-      const trimmed = line.trim();
-      const questionMatch = trimmed.match(/^(\d+)[.\)]\s*(.+)/);
-      const answerMatch = trimmed.match(/^answer:?\s*(.+)/i);
-
-      if (questionMatch) {
-        if (currentQuestion) questions.push(currentQuestion);
-        currentQuestion = {
-          number: parseInt(questionMatch[1]),
-          text: questionMatch[2],
-          answer: '',
-          topic: '',
-          points: 1
-        };
-      } else if (answerMatch && currentQuestion) {
-        currentQuestion.answer = answerMatch[1];
-      } else if (currentQuestion && trimmed) {
-        currentQuestion.text += ' ' + trimmed;
-      }
+    setNewTemplate({
+      ...newTemplate,
+      questions: parseQuestions(text).map(q => ({ ...q, number: Number(q.number), topic: '', points: 1 })),
     });
-
-    if (currentQuestion) questions.push(currentQuestion);
-
-    setNewTemplate({ ...newTemplate, questions });
   };
 
   return (
@@ -168,7 +145,7 @@ const AnswerKeyTemplates = ({ templates = [], onSelectTemplate, onSaveTemplate, 
                 <div>
                   <label className="text-sm font-medium">Subject</label>
                   <select
-                    className="w-full h-10 px-3 border rounded-md"
+                    className="w-full h-10 px-3 border rounded-md bg-background"
                     value={newTemplate.subject}
                     onChange={(e) => setNewTemplate({ ...newTemplate, subject: e.target.value })}
                   >
@@ -224,7 +201,7 @@ Answer: 15"
                     <span className="font-medium text-sm w-6">{q.number}.</span>
                     <div className="flex-1">
                       <div className="text-sm">{q.text}</div>
-                      <div className="text-xs text-green-600">Answer: {q.answer}</div>
+                      <div className={`text-xs ${q.answer ? 'text-green-600' : 'text-red-600'}`}>{q.answer ? `Answer: ${q.answer}` : 'No answer found. Remove it or paste it again with "Answer: ..."'}</div>
                     </div>
                     <button
                       onClick={() => handleRemoveQuestion(idx)}
@@ -253,12 +230,15 @@ Answer: 15"
                     onChange={(e) => setQuestionInput({ ...questionInput, answer: e.target.value })}
                     className="flex-1"
                   />
-                  <Input
-                    placeholder="Topic"
+                  <select
+                    aria-label="Topic"
+                    className="h-10 px-3 border rounded-md text-sm w-32 bg-background"
                     value={questionInput.topic}
                     onChange={(e) => setQuestionInput({ ...questionInput, topic: e.target.value })}
-                    className="w-32"
-                  />
+                  >
+                    <option value="">Detect topic</option>
+                    {Object.entries(MATH_TOPICS).map(([id, topic]) => <option key={id} value={id}>{topic.name}</option>)}
+                  </select>
                   <Input
                     type="number"
                     placeholder="Points"
@@ -278,7 +258,7 @@ Answer: 15"
               </Button>
               <Button
                 onClick={handleSaveTemplate}
-                disabled={!newTemplate.name.trim() || newTemplate.questions.length === 0}
+                disabled={!newTemplate.name.trim() || newTemplate.questions.length === 0 || newTemplate.questions.some(q => !q.answer)}
               >
                 Save Template
               </Button>

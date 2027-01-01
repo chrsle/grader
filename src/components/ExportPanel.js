@@ -9,12 +9,14 @@ import {
   exportDetailedCSV,
   exportAnalyticsSummary,
   openPDFReport,
-  exportForGoogleSheets
+  exportForGoogleSheets,
+  downloadFile
 } from '../utils/exportUtils';
-import { generateStudentEmail, openEmailClient, generateBulkEmailContent } from '../utils/emailUtils';
+import { generateStudentEmail, openEmailClient, bulkEmailText } from '../utils/emailUtils';
 
-const ExportPanel = ({ results, analytics, className = '', rubricName = '' }) => {
-  const [studentEmails, setStudentEmails] = useState({});
+const ExportPanel = ({ results, analytics, className = '', rubric }) => {
+  const [studentEmails, setStudentEmails] = useState(
+    () => Object.fromEntries(results.filter(r => r.email).map(r => [r.studentName, r.email])));
   const [showEmailSetup, setShowEmailSetup] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
 
@@ -30,30 +32,12 @@ const ExportPanel = ({ results, analytics, className = '', rubricName = '' }) =>
 
   const handleEmailStudent = (result) => {
     const email = studentEmails[result.studentName] || '';
-    const { subject, body } = generateStudentEmail(result, analytics);
+    const { subject, body } = generateStudentEmail(result, analytics, rubric);
     openEmailClient(email, subject, body);
   };
 
-  const handleBulkEmail = () => {
-    const emails = generateBulkEmailContent(results, studentEmails);
-    // Create a text file with all email content for easy copy-paste
-    const content = emails.map(e => `
-To: ${e.email || '[EMAIL]'}
-Subject: ${e.subject}
-
-${e.body}
-
------------------------------------
-`).join('\n');
-
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'student_emails.txt';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const handleBulkEmail = () =>
+    downloadFile(bulkEmailText(results, studentEmails, analytics, rubric), 'student_emails.txt', 'text/plain');
 
   if (!results || results.length === 0) {
     return null;
@@ -76,7 +60,7 @@ ${e.body}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handleExport(exportToCSV, results, 'grades.csv')}
+                onClick={() => handleExport(exportToCSV, results, rubric)}
               >
                 <FileIcon className="h-4 w-4 mr-2" />
                 CSV (Simple)
@@ -84,7 +68,7 @@ ${e.body}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handleExport(exportDetailedCSV, results, 'detailed_grades.csv')}
+                onClick={() => handleExport(exportDetailedCSV, results)}
               >
                 <FileIcon className="h-4 w-4 mr-2" />
                 CSV (Detailed)
@@ -93,7 +77,7 @@ ${e.body}
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleExport(exportAnalyticsSummary, analytics, 'class_analytics.csv')}
+                  onClick={() => handleExport(exportAnalyticsSummary, analytics)}
                 >
                   <ChartIcon className="h-4 w-4 mr-2" />
                   Analytics
@@ -102,10 +86,10 @@ ${e.body}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handleExport(exportForGoogleSheets, results, 'grades_for_sheets.tsv')}
+                onClick={() => handleExport(exportForGoogleSheets, results, rubric)}
               >
                 <SheetIcon className="h-4 w-4 mr-2" />
-                Google Sheets
+                Sheets (TSV)
               </Button>
             </div>
           </div>
@@ -116,7 +100,7 @@ ${e.body}
               <h4 className="font-medium mb-3">Print Report</h4>
               <Button
                 variant="outline"
-                onClick={() => openPDFReport(results, analytics, rubricName || 'Math Class')}
+                onClick={() => openPDFReport(analytics, rubric?.name || 'Math Class', rubric)}
               >
                 <PrintIcon className="h-4 w-4 mr-2" />
                 Open Printable Report
@@ -143,9 +127,9 @@ ${e.body}
             {showEmailSetup && (
               <div className="space-y-2 mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
                 <p className="text-sm text-gray-500">
-                  Enter email addresses for each student:
+                  Enter an address for each student. &quot;Open email&quot; starts a draft in your own email app; nothing is sent from here.
                 </p>
-                {results.map((result, idx) => (
+                {results.filter(r => r.graded).map((result, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <span className="w-32 text-sm truncate">{result.studentName}</span>
                     <Input
@@ -164,7 +148,7 @@ ${e.body}
                       onClick={() => handleEmailStudent(result)}
                       disabled={!studentEmails[result.studentName]}
                     >
-                      Send
+                      Open email
                     </Button>
                   </div>
                 ))}

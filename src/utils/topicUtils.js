@@ -10,27 +10,27 @@ export const MATH_TOPICS = {
   },
   'subtraction': {
     name: 'Subtraction',
-    keywords: ['subtract', 'minus', 'difference', 'take away', '-'],
+    keywords: ['subtract', 'minus', 'difference', 'take away', /\d\s*[-−]\s*\d/],
     category: 'Arithmetic'
   },
   'multiplication': {
     name: 'Multiplication',
-    keywords: ['multiply', 'times', 'product', '×', '*'],
+    keywords: ['multiply', 'multiplied', 'times', 'product', '×', '*', /\d\s*x\s*\d/],
     category: 'Arithmetic'
   },
   'division': {
     name: 'Division',
-    keywords: ['divide', 'quotient', 'split', '÷', '/'],
+    keywords: ['divide', 'divided', 'quotient', 'split', '÷'],
     category: 'Arithmetic'
   },
   'fractions': {
     name: 'Fractions',
-    keywords: ['fraction', 'numerator', 'denominator', 'half', 'third', 'quarter', '/'],
+    keywords: ['fraction', 'numerator', 'denominator', 'half', 'third', 'quarter', /\d\s*\/\s*\d/],
     category: 'Number Sense'
   },
   'decimals': {
     name: 'Decimals',
-    keywords: ['decimal', 'point', '.'],
+    keywords: ['decimal', 'decimals', /\d\.\d/],
     category: 'Number Sense'
   },
   'percentages': {
@@ -40,7 +40,7 @@ export const MATH_TOPICS = {
   },
   'algebra': {
     name: 'Algebra',
-    keywords: ['solve', 'equation', 'variable', 'x', 'y', '='],
+    keywords: ['solve', 'equation', 'variable', /\b\d*[xy]\b(?!\s*\d)/],
     category: 'Algebra'
   },
   'linear-equations': {
@@ -50,7 +50,7 @@ export const MATH_TOPICS = {
   },
   'quadratic': {
     name: 'Quadratic Equations',
-    keywords: ['quadratic', 'x²', 'parabola', 'factor'],
+    keywords: ['quadratic', 'x²', 'x^2', 'parabola', 'factor'],
     category: 'Algebra'
   },
   'geometry': {
@@ -90,6 +90,13 @@ export const MATH_TOPICS = {
   }
 };
 
+// Words match as whole words, so "using" is not a sine and "many" is not a y.
+const mentions = (text, keyword) => {
+  if (keyword instanceof RegExp) return keyword.test(text);
+  if (/^[a-z ]+$/.test(keyword)) return new RegExp(`\\b${keyword}s?\\b`).test(text);
+  return text.includes(keyword);
+};
+
 /**
  * Auto-detect topic from question text
  */
@@ -98,9 +105,7 @@ export const detectTopic = (questionText) => {
   const detectedTopics = [];
 
   for (const [topicId, topic] of Object.entries(MATH_TOPICS)) {
-    const matchCount = topic.keywords.filter(keyword =>
-      text.includes(keyword.toLowerCase())
-    ).length;
+    const matchCount = topic.keywords.filter(keyword => mentions(text, keyword)).length;
 
     if (matchCount > 0) {
       detectedTopics.push({ topicId, topic, matchCount });
@@ -110,17 +115,6 @@ export const detectTopic = (questionText) => {
   // Sort by match count and return most likely topic
   detectedTopics.sort((a, b) => b.matchCount - a.matchCount);
   return detectedTopics.length > 0 ? detectedTopics[0].topicId : 'general';
-};
-
-/**
- * Tag all questions with topics
- */
-export const tagQuestionsWithTopics = (questions) => {
-  return questions.map(q => ({
-    ...q,
-    topic: q.topic || detectTopic(q.text || ''),
-    topicName: MATH_TOPICS[q.topic]?.name || MATH_TOPICS[detectTopic(q.text || '')]?.name || 'General'
-  }));
 };
 
 /**
@@ -138,7 +132,7 @@ export const calculateTopicMastery = (results) => {
       if (!topicStats[topic]) {
         topicStats[topic] = {
           topicId: topic,
-          topicName: MATH_TOPICS[topic]?.name || 'General',
+          topicName: MATH_TOPICS[topic]?.name || (topic === 'general' ? 'General' : topic),
           category: MATH_TOPICS[topic]?.category || 'Other',
           correct: 0,
           total: 0,
@@ -160,40 +154,6 @@ export const calculateTopicMastery = (results) => {
     masteryPercentage: topic.total > 0 ? (topic.correct / topic.total) * 100 : 0,
     needsReview: topic.total > 0 && (topic.correct / topic.total) * 100 < REVIEW_THRESHOLD
   })).sort((a, b) => a.masteryPercentage - b.masteryPercentage);
-};
-
-/**
- * Calculate individual student topic mastery
- */
-export const calculateStudentTopicMastery = (studentResults) => {
-  const topicStats = {};
-
-  studentResults.forEach(result => {
-    if (!Array.isArray(result.verificationResult)) return;
-
-    result.verificationResult.forEach(question => {
-      const topic = question.topic || detectTopic(question.text || '');
-
-      if (!topicStats[topic]) {
-        topicStats[topic] = {
-          topicId: topic,
-          topicName: MATH_TOPICS[topic]?.name || 'General',
-          correct: 0,
-          total: 0
-        };
-      }
-
-      topicStats[topic].total++;
-      if (question.correct) {
-        topicStats[topic].correct++;
-      }
-    });
-  });
-
-  return Object.values(topicStats).map(topic => ({
-    ...topic,
-    masteryPercentage: topic.total > 0 ? (topic.correct / topic.total) * 100 : 0
-  }));
 };
 
 /**

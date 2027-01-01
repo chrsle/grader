@@ -3,130 +3,35 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { getApiHeaders, API_FETCH_TIMEOUT_MS, API_ENDPOINTS, MAX_MISSED_QUESTIONS_FOR_AI } from '../utils/constants';
+import { MAX_MISSED_QUESTIONS_FOR_AI } from '../utils/constants';
+import { downloadFile } from '../utils/exportUtils';
+import { generatePractice } from '../utils/api';
+import { MATH_TOPICS } from '../utils/topicUtils';
 
 const PracticeGenerator = ({ weakTopics = [], results = [] }) => {
+  const suggestedTopics = weakTopics.filter(t => MATH_TOPICS[t.topicId]);
   const [generatedProblems, setGeneratedProblems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [selectedTopic, setSelectedTopic] = useState('');
   const [difficulty, setDifficulty] = useState('medium');
   const [count, setCount] = useState(5);
 
   const generateProblems = async () => {
     setLoading(true);
+    setError('');
     try {
-      // Get missed questions for context
-      const missedQuestions = [];
-      results.forEach(result => {
-        if (Array.isArray(result.verificationResult)) {
-          result.verificationResult
-            .filter(q => !q.correct)
-            .forEach(q => missedQuestions.push(q));
-        }
-      });
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), API_FETCH_TIMEOUT_MS);
-
-      const response = await fetch(API_ENDPOINTS.GENERATE_PRACTICE, {
-        method: 'POST',
-        headers: getApiHeaders(),
-        body: JSON.stringify({
-          topic: selectedTopic,
-          difficulty,
-          count,
-          missedQuestions: missedQuestions.slice(0, MAX_MISSED_QUESTIONS_FOR_AI)
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data = await response.json();
-        setGeneratedProblems(data.problems || []);
-      } else {
-        // Fallback: Generate sample problems client-side
-        setGeneratedProblems(generateSampleProblems(selectedTopic, difficulty, count));
-      }
-    } catch (error) {
-      // Fallback to sample problems on network/timeout errors
-      setGeneratedProblems(generateSampleProblems(selectedTopic, difficulty, count));
+      const missedQuestions = results.filter(r => r.graded)
+        .flatMap(r => r.verificationResult.filter(q => !q.correct))
+        .slice(0, MAX_MISSED_QUESTIONS_FOR_AI)
+        .map(({ text, correctAnswer }) => ({ text, correctAnswer }));
+      setGeneratedProblems(await generatePractice({ topic: selectedTopic, difficulty, count, missedQuestions }));
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
-
-  const generateSampleProblems = (topic, difficulty, count) => {
-    // Client-side problem generation for common topics
-    const templates = {
-      'addition': [
-        { q: 'What is {a} + {b}?', gen: () => ({ a: rand(10, 100), b: rand(10, 100) }), ans: (v) => v.a + v.b },
-        { q: 'Find the sum: {a} + {b} + {c}', gen: () => ({ a: rand(5, 50), b: rand(5, 50), c: rand(5, 50) }), ans: (v) => v.a + v.b + v.c },
-      ],
-      'subtraction': [
-        { q: 'What is {a} - {b}?', gen: () => ({ a: rand(50, 200), b: rand(10, 49) }), ans: (v) => v.a - v.b },
-        { q: 'Calculate: {a} - {b} - {c}', gen: () => ({ a: rand(100, 200), b: rand(10, 40), c: rand(10, 40) }), ans: (v) => v.a - v.b - v.c },
-      ],
-      'multiplication': [
-        { q: 'What is {a} × {b}?', gen: () => ({ a: rand(2, 12), b: rand(2, 12) }), ans: (v) => v.a * v.b },
-        { q: 'Calculate {a} × {b} × {c}', gen: () => ({ a: rand(2, 5), b: rand(2, 5), c: rand(2, 5) }), ans: (v) => v.a * v.b * v.c },
-      ],
-      'division': [
-        { q: 'What is {product} ÷ {b}?', gen: () => { const b = rand(2, 12); return { product: b * rand(2, 12), b }; }, ans: (v) => v.product / v.b },
-      ],
-      'fractions': [
-        { q: 'Simplify: {num}/{denom}', gen: () => { const f = rand(2, 6); return { num: f * rand(1, 4), denom: f * rand(2, 5) }; }, ans: (v) => `${v.num / gcd(v.num, v.denom)}/${v.denom / gcd(v.num, v.denom)}` },
-        { q: 'What is 1/{a} + 1/{b}?', gen: () => ({ a: rand(2, 6), b: rand(2, 6) }), ans: (v) => `${v.a + v.b}/${v.a * v.b}` },
-      ],
-      'percentages': [
-        { q: 'What is {percent}% of {num}?', gen: () => ({ percent: rand(1, 10) * 10, num: rand(5, 20) * 10 }), ans: (v) => (v.percent / 100) * v.num },
-      ],
-      'algebra': [
-        { q: 'Solve for x: x + {a} = {sum}', gen: () => { const a = rand(5, 20); const x = rand(1, 20); return { a, sum: x + a, x }; }, ans: (v) => v.x },
-        { q: 'Solve for x: {a}x = {product}', gen: () => { const a = rand(2, 10); const x = rand(2, 10); return { a, product: a * x, x }; }, ans: (v) => v.x },
-      ],
-      'geometry': [
-        { q: 'What is the area of a rectangle with length {l} and width {w}?', gen: () => ({ l: rand(5, 15), w: rand(3, 10) }), ans: (v) => v.l * v.w },
-        { q: 'What is the perimeter of a square with side {s}?', gen: () => ({ s: rand(5, 20) }), ans: (v) => 4 * v.s },
-      ],
-      'default': [
-        { q: 'What is {a} + {b}?', gen: () => ({ a: rand(10, 100), b: rand(10, 100) }), ans: (v) => v.a + v.b },
-        { q: 'What is {a} × {b}?', gen: () => ({ a: rand(2, 12), b: rand(2, 12) }), ans: (v) => v.a * v.b },
-      ]
-    };
-
-    const difficultyMultiplier = difficulty === 'easy' ? 0.5 : difficulty === 'hard' ? 2 : 1;
-    const topicTemplates = templates[topic] || templates['default'];
-
-    return Array.from({ length: count }, (_, i) => {
-      const template = topicTemplates[i % topicTemplates.length];
-      const values = template.gen();
-
-      // Apply difficulty multiplier to values
-      Object.keys(values).forEach(key => {
-        if (typeof values[key] === 'number' && key !== 'x') {
-          values[key] = Math.round(values[key] * difficultyMultiplier) || 1;
-        }
-      });
-
-      let question = template.q;
-      Object.entries(values).forEach(([key, value]) => {
-        question = question.replace(`{${key}}`, value);
-      });
-
-      return {
-        number: i + 1,
-        question,
-        answer: String(template.ans(values)),
-        topic,
-        difficulty,
-        showAnswer: false
-      };
-    });
-  };
-
-  const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-  const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
 
   const toggleAnswer = (index) => {
     setGeneratedProblems(problems =>
@@ -135,7 +40,7 @@ const PracticeGenerator = ({ weakTopics = [], results = [] }) => {
   };
 
   const exportProblems = (includeAnswers = false) => {
-    let content = `Practice Problems - ${selectedTopic || 'Mixed'}\n`;
+    let content = `Practice Problems - ${MATH_TOPICS[selectedTopic]?.name}\n`;
     content += `Difficulty: ${difficulty}\n\n`;
 
     generatedProblems.forEach((p, i) => {
@@ -146,13 +51,7 @@ const PracticeGenerator = ({ weakTopics = [], results = [] }) => {
       content += '\n';
     });
 
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `practice_problems_${includeAnswers ? 'with_answers' : 'worksheet'}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadFile(content, `practice_problems_${includeAnswers ? 'with_answers' : 'worksheet'}.txt`, 'text/plain');
   };
 
   return (
@@ -170,25 +69,20 @@ const PracticeGenerator = ({ weakTopics = [], results = [] }) => {
             <div>
               <label className="text-sm font-medium block mb-1">Topic</label>
               <select
-                className="w-full h-12 md:h-10 px-3 border rounded-md text-base"
+                className="w-full h-12 md:h-10 px-3 border rounded-md text-base bg-background"
                 value={selectedTopic}
                 onChange={(e) => setSelectedTopic(e.target.value)}
               >
                 <option value="">Select topic...</option>
-                <option value="addition">Addition</option>
-                <option value="subtraction">Subtraction</option>
-                <option value="multiplication">Multiplication</option>
-                <option value="division">Division</option>
-                <option value="fractions">Fractions</option>
-                <option value="percentages">Percentages</option>
-                <option value="algebra">Algebra</option>
-                <option value="geometry">Geometry</option>
+                {Object.entries(MATH_TOPICS).map(([id, topic]) => (
+                  <option key={id} value={id}>{topic.name}</option>
+                ))}
               </select>
             </div>
             <div>
               <label className="text-sm font-medium block mb-1">Difficulty</label>
               <select
-                className="w-full h-12 md:h-10 px-3 border rounded-md text-base"
+                className="w-full h-12 md:h-10 px-3 border rounded-md text-base bg-background"
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value)}
               >
@@ -200,7 +94,7 @@ const PracticeGenerator = ({ weakTopics = [], results = [] }) => {
             <div>
               <label className="text-sm font-medium block mb-1">Number of Problems</label>
               <select
-                className="w-full h-12 md:h-10 px-3 border rounded-md text-base"
+                className="w-full h-12 md:h-10 px-3 border rounded-md text-base bg-background"
                 value={count}
                 onChange={(e) => setCount(parseInt(e.target.value))}
               >
@@ -213,13 +107,13 @@ const PracticeGenerator = ({ weakTopics = [], results = [] }) => {
           </div>
 
           {/* Suggested Topics (from weak areas) */}
-          {weakTopics.length > 0 && (
+          {suggestedTopics.length > 0 && (
             <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
               <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200 mb-2">
                 Suggested topics (based on class performance):
               </p>
               <div className="flex flex-wrap gap-2">
-                {weakTopics.slice(0, 5).map((topic, idx) => (
+                {suggestedTopics.map((topic, idx) => (
                   <button
                     key={idx}
                     onClick={() => setSelectedTopic(topic.topicId)}
@@ -244,11 +138,16 @@ const PracticeGenerator = ({ weakTopics = [], results = [] }) => {
             {loading ? 'Generating...' : 'Generate Practice Problems'}
           </Button>
 
+          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
           {/* Generated Problems */}
           {generatedProblems.length > 0 && (
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <h4 className="font-medium">Generated Problems</h4>
+                <div>
+                  <h4 className="font-medium">Generated Problems</h4>
+                  <p className="text-xs text-gray-500">Written by AI. Check the answers before you hand these out.</p>
+                </div>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => exportProblems(false)}>
                     Export Worksheet

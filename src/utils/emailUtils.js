@@ -1,16 +1,14 @@
 // Email utilities for sending grade notifications
-import { getLetterGrade, GRADE_BOUNDARIES, DEFAULT_PASSING_THRESHOLD } from './constants';
+import { GRADE_BOUNDARIES, DEFAULT_PASSING_THRESHOLD } from './constants';
+import { gradeLabel } from './scoring';
 
 /**
  * Generate email content for a student
  */
-export const generateStudentEmail = (result, analytics = null) => {
-  const verificationResult = result.verificationResult || [];
-  const isArray = Array.isArray(verificationResult);
-  const correct = isArray ? verificationResult.filter(q => q.correct).length : 0;
-  const total = isArray ? verificationResult.length : 0;
-  const percentage = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
-  const grade = getLetterGrade(percentage);
+export const generateStudentEmail = (result, analytics = null, rubric) => {
+  const { verificationResult, earned, possible } = result;
+  const percentage = result.percentage.toFixed(1);
+  const grade = gradeLabel(result.percentage, rubric);
 
   const subject = `Your ${result.testType} Results`;
 
@@ -19,16 +17,16 @@ Dear ${result.studentName},
 
 Your ${result.testType} has been graded. Here are your results:
 
-Score: ${correct}/${total} (${percentage}%)
-Grade: ${grade}
+Score: ${earned}/${possible} (${percentage}%)${grade ? `
+Grade: ${grade}` : ''}
 
 Question Breakdown:
-${isArray ? verificationResult.map(q => `
-  Question ${q.questionNumber}: ${q.correct ? '✓ Correct' : '✗ Incorrect'}
+${verificationResult.map(q => `
+  Question ${q.questionNumber}: ${q.correct ? '✓ Correct' : q.partial ? '◐ Partly correct' : '✗ Incorrect'}
   Your Answer: ${q.studentAnswer}
   ${!q.correct ? `Correct Answer: ${q.correctAnswer}` : ''}
   ${q.explanation ? `Explanation: ${q.explanation}` : ''}
-`).join('\n') : 'No detailed results available'}
+`).join('\n')}
 
 ${analytics ? `
 Class Statistics:
@@ -48,14 +46,11 @@ Your Instructor
 /**
  * Generate parent notification email
  */
-export const generateParentEmail = (studentName, results, analytics = null) => {
+export const generateParentEmail = (studentName, results, analytics = null, rubric) => {
   const latestResult = results[results.length - 1];
-  const verificationResult = latestResult?.verificationResult || [];
-  const isArray = Array.isArray(verificationResult);
-  const correct = isArray ? verificationResult.filter(q => q.correct).length : 0;
-  const total = isArray ? verificationResult.length : 0;
-  const percentage = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
-  const grade = getLetterGrade(percentage);
+  const { earned, possible } = latestResult;
+  const percentage = latestResult.percentage.toFixed(1);
+  const grade = gradeLabel(latestResult.percentage, rubric);
 
   const subject = `Grade Update for ${studentName}`;
 
@@ -65,8 +60,8 @@ Dear Parent/Guardian,
 This is to inform you about ${studentName}'s recent academic performance.
 
 Recent Assessment: ${latestResult?.testType || 'Assessment'}
-Score: ${correct}/${total} (${percentage}%)
-Grade: ${grade}
+Score: ${earned}/${possible} (${percentage}%)${grade ? `
+Grade: ${grade}` : ''}
 
 ${analytics ? `
 How ${studentName} compares to the class:
@@ -74,7 +69,7 @@ How ${studentName} compares to the class:
 - ${studentName}'s Score: ${percentage}%
 ` : ''}
 
-${parseFloat(percentage) < DEFAULT_PASSING_THRESHOLD ? `
+${parseFloat(percentage) < (rubric?.passingScore ?? DEFAULT_PASSING_THRESHOLD) ? `
 We noticed that ${studentName} may need additional support in this subject.
 Please consider scheduling a meeting to discuss strategies for improvement.
 ` : parseFloat(percentage) >= GRADE_BOUNDARIES.A ? `
@@ -98,18 +93,12 @@ export const openEmailClient = (to, subject, body) => {
   window.location.href = mailtoLink;
 };
 
-/**
- * Generate bulk email list (for copy-paste into email client)
- */
-export const generateBulkEmailContent = (results, studentEmails = {}) => {
-  const emails = results.map(result => {
-    const email = studentEmails[result.studentName] || '';
-    const { subject, body } = generateStudentEmail(result);
-    return { email, studentName: result.studentName, subject, body };
-  });
-
-  return emails;
-};
+/** Every student's email as text, to copy into an email app. */
+export const bulkEmailText = (results, studentEmails = {}, analytics = null, rubric) =>
+  results.filter(r => r.graded).map(result => {
+    const { subject, body } = generateStudentEmail(result, analytics, rubric);
+    return `To: ${studentEmails[result.studentName] || '[EMAIL]'}\nSubject: ${subject}\n\n${body}\n`;
+  }).join('\n-----------------------------------\n\n');
 
 const calculatePercentile = (studentPercentage, studentScores) => {
   if (!studentScores || studentScores.length === 0) return 'N/A';

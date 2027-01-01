@@ -66,23 +66,23 @@ export const GRADE_HEX_COLORS = {
 };
 
 // --- File Upload ---
-// Maximum file size in bytes. Override with NEXT_PUBLIC_MAX_FILE_SIZE_MB env var.
-const maxFileSizeMB = parseInt(process.env.NEXT_PUBLIC_MAX_FILE_SIZE_MB, 10) || 5;
+// Images are read in the browser and never uploaded, so this only guards against
+// running the page out of memory. Override with NEXT_PUBLIC_MAX_FILE_SIZE_MB env var.
+const maxFileSizeMB = parseInt(process.env.NEXT_PUBLIC_MAX_FILE_SIZE_MB, 10) || 20;
 export const MAX_FILE_SIZE = maxFileSizeMB * 1024 * 1024;
 export const MAX_FILE_SIZE_LABEL = `${maxFileSizeMB}MB`;
 
+// Only the formats the OCR engine can read. Safari converts HEIC photos to JPEG
+// because HEIC isn't in this list.
 export const VALID_IMAGE_TYPES = [
   'image/jpeg',
   'image/png',
-  'image/gif',
   'image/webp',
-  'image/heic',
-  'image/heif',
 ];
 
 // --- OpenAI ---
 export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-export const OPENAI_MAX_TOKENS = parseInt(process.env.OPENAI_MAX_TOKENS, 10) || 2000;
+export const OPENAI_MAX_TOKENS = parseInt(process.env.OPENAI_MAX_TOKENS, 10) || 6000;
 export const OPENAI_GRADING_TEMPERATURE = parseFloat(process.env.OPENAI_GRADING_TEMPERATURE) || 0.1;
 export const OPENAI_GENERATION_TEMPERATURE = parseFloat(process.env.OPENAI_GENERATION_TEMPERATURE) || 0.7;
 
@@ -93,14 +93,10 @@ export const RATE_LIMIT_MAX_REQUESTS = parseInt(process.env.RATE_LIMIT_MAX_REQUE
 // --- API ---
 export const MAX_INPUT_LENGTH = parseInt(process.env.MAX_INPUT_LENGTH, 10) || 10000;
 
-// --- Supabase Storage ---
-export const SUPABASE_STORAGE_BUCKET = process.env.NEXT_PUBLIC_SUPABASE_BUCKET || 'student_tests';
-
 // --- Supabase Table Names (centralized to avoid scattering across files) ---
 export const DB_TABLES = {
   TEST_RESULTS: 'test_results',
   ANSWER_KEYS: 'answer_keys',
-  GRADING_CRITERIA: 'grading_criteria',
 };
 
 // --- Passing threshold ---
@@ -142,7 +138,7 @@ export const DEFAULT_RUBRIC = {
   passingScore: DEFAULT_PASSING_THRESHOLD,
   allowPartialCredit: true,
   partialCreditPercentage: 50,
-  categories: [],
+  gradeScale: 'standard',
   questionWeights: {},
 };
 
@@ -152,6 +148,7 @@ export const STORAGE_KEYS = {
   STUDENTS: `${STORAGE_NAMESPACE}_students`,
   TEMPLATES: `${STORAGE_NAMESPACE}_templates`,
   RUBRIC: `${STORAGE_NAMESPACE}_rubric`,
+  RESULTS: `${STORAGE_NAMESPACE}_results`,
   PREV_RESULTS: `${STORAGE_NAMESPACE}_prev_results`,
 };
 
@@ -159,26 +156,13 @@ export const STORAGE_KEYS = {
 export const API_ENDPOINTS = {
   VERIFY: '/api/verify',
   GENERATE_PRACTICE: '/api/generate-practice',
-  GRADING_CRITERIA: '/api/grading-criteria',
+  SESSION: '/api/session',
+  KEYS: '/api/keys',
+  RESULTS: '/api/results',
 };
 
 // --- API fetch timeout (ms) ---
-export const API_FETCH_TIMEOUT_MS = parseInt(process.env.NEXT_PUBLIC_API_TIMEOUT_MS, 10) || 30000;
-
-/**
- * Build standard headers for internal API calls from the client.
- * Includes the API key if configured (via NEXT_PUBLIC_API_KEY).
- */
-export function getApiHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
-  const apiKey = typeof window !== 'undefined'
-    ? process.env.NEXT_PUBLIC_API_KEY
-    : undefined;
-  if (apiKey) {
-    headers['Authorization'] = `Bearer ${apiKey}`;
-  }
-  return headers;
-}
+export const API_FETCH_TIMEOUT_MS = parseInt(process.env.NEXT_PUBLIC_API_TIMEOUT_MS, 10) || 60000;
 
 // --- Question Number Configuration ---
 // Maximum number of questions supported in question weight configuration

@@ -4,69 +4,39 @@ import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_RUBRIC, MAX_QUESTION_WEIGHT_COUNT } from '../utils/constants';
 
-const CustomRubric = ({ rubric, onRubricChange, onSave }) => {
-  const [localRubric, setLocalRubric] = useState(rubric || { ...DEFAULT_RUBRIC });
-
-  const [newCategory, setNewCategory] = useState({ name: '', weight: 100, description: '' });
+const CustomRubric = ({ rubric, onSave }) => {
+  const [localRubric, setLocalRubric] = useState({ ...DEFAULT_RUBRIC, ...rubric });
 
   const handleChange = (field, value) => {
-    const updated = { ...localRubric, [field]: value };
-    setLocalRubric(updated);
-    onRubricChange?.(updated);
+    setLocalRubric({ ...localRubric, [field]: value });
   };
 
-  const addCategory = () => {
-    if (!newCategory.name.trim()) return;
-
-    const category = {
-      id: Date.now(),
-      ...newCategory,
-      weight: parseInt(newCategory.weight) || 100
-    };
-
-    handleChange('categories', [...localRubric.categories, category]);
-    setNewCategory({ name: '', weight: 100, description: '' });
+  // An empty box means "use the answer key's points", which are 1 unless a template says more.
+  const setQuestionWeight = (questionNumber, value) => {
+    const { [questionNumber]: _, ...questionWeights } = localRubric.questionWeights;
+    const points = parseInt(value, 10);
+    handleChange('questionWeights', points > 0 ? { ...questionWeights, [questionNumber]: points } : questionWeights);
   };
-
-  const removeCategory = (id) => {
-    handleChange('categories', localRubric.categories.filter(c => c.id !== id));
-  };
-
-  const updateCategory = (id, updates) => {
-    handleChange('categories', localRubric.categories.map(c =>
-      c.id === id ? { ...c, ...updates } : c
-    ));
-  };
-
-  const setQuestionWeight = (questionNumber, weight) => {
-    handleChange('questionWeights', {
-      ...localRubric.questionWeights,
-      [questionNumber]: parseInt(weight) || 1
-    });
-  };
-
-  const totalWeight = localRubric.categories.reduce((sum, c) => sum + c.weight, 0);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Custom Grading Rubric</CardTitle>
         <CardDescription>
-          Define how assignments should be graded with custom weights and partial credit
+          Points, partial credit and grade scale. Saving updates the results you already have on screen.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Basic Settings */}
         <div className="grid gap-4">
           <div>
-            <label className="text-sm font-medium">Rubric Name</label>
+            <label className="text-sm font-medium">Assignment Name</label>
             <Input
               value={localRubric.name}
               onChange={(e) => handleChange('name', e.target.value)}
-              placeholder="e.g., Chapter 5 Test Rubric"
+              placeholder="e.g., Chapter 5 Test"
             />
           </div>
 
@@ -84,7 +54,7 @@ const CustomRubric = ({ rubric, onRubricChange, onSave }) => {
             <div>
               <label className="text-sm font-medium">Grade Scale</label>
               <select
-                className="w-full h-10 px-3 border rounded-md"
+                className="w-full h-10 px-3 border rounded-md bg-background"
                 value={localRubric.gradeScale || 'standard'}
                 onChange={(e) => handleChange('gradeScale', e.target.value)}
               >
@@ -133,81 +103,11 @@ const CustomRubric = ({ rubric, onRubricChange, onSave }) => {
           )}
         </div>
 
-        {/* Grading Categories */}
-        <div>
-          <h4 className="font-medium mb-3">Grading Categories</h4>
-          <p className="text-sm text-gray-500 mb-3">
-            Define categories to group questions (e.g., &quot;Computation&quot;, &quot;Word Problems&quot;)
-          </p>
-
-          {/* Existing Categories */}
-          {localRubric.categories.length > 0 && (
-            <div className="space-y-2 mb-4">
-              {localRubric.categories.map((category) => (
-                <div
-                  key={category.id}
-                  className="flex items-center gap-3 p-3 border rounded-lg"
-                >
-                  <div className="flex-1">
-                    <Input
-                      value={category.name}
-                      onChange={(e) => updateCategory(category.id, { name: e.target.value })}
-                      className="mb-1"
-                    />
-                    <Input
-                      value={category.description}
-                      onChange={(e) => updateCategory(category.id, { description: e.target.value })}
-                      placeholder="Description (optional)"
-                      className="text-sm"
-                    />
-                  </div>
-                  <div className="w-24">
-                    <label className="text-xs text-gray-500">Weight</label>
-                    <Input
-                      type="number"
-                      min="1"
-                      value={category.weight}
-                      onChange={(e) => updateCategory(category.id, { weight: parseInt(e.target.value) || 1 })}
-                    />
-                  </div>
-                  <button
-                    onClick={() => removeCategory(category.id)}
-                    className="text-red-500 hover:text-red-700 p-2"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              <div className={`text-sm ${totalWeight === 100 ? 'text-green-600' : 'text-orange-600'}`}>
-                Total weight: {totalWeight}% {totalWeight !== 100 && '(should equal 100%)'}
-              </div>
-            </div>
-          )}
-
-          {/* Add Category */}
-          <div className="flex gap-2">
-            <Input
-              placeholder="Category name"
-              value={newCategory.name}
-              onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })}
-              className="flex-1"
-            />
-            <Input
-              type="number"
-              placeholder="Weight"
-              value={newCategory.weight}
-              onChange={(e) => setNewCategory({ ...newCategory, weight: e.target.value })}
-              className="w-24"
-            />
-            <Button onClick={addCategory} variant="outline">Add</Button>
-          </div>
-        </div>
-
         {/* Question Weights */}
         <div>
           <h4 className="font-medium mb-3">Question Weights</h4>
           <p className="text-sm text-gray-500 mb-3">
-            Assign different point values to questions (default: 1 point each)
+            Points for each question. Leave a box empty to use the answer key&apos;s points (1 unless a template says otherwise).
           </p>
 
           <div className="grid grid-cols-5 gap-2">
@@ -217,7 +117,9 @@ const CustomRubric = ({ rubric, onRubricChange, onSave }) => {
                 <Input
                   type="number"
                   min="1"
-                  value={localRubric.questionWeights[qNum] || 1}
+                  placeholder="–"
+                  aria-label={`Points for question ${qNum}`}
+                  value={localRubric.questionWeights[qNum] ?? ''}
                   onChange={(e) => setQuestionWeight(qNum, e.target.value)}
                   className="text-center"
                 />

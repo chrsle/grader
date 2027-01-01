@@ -1,65 +1,32 @@
-import Tesseract from 'tesseract.js';
+import { createWorker } from 'tesseract.js';
 
-export const extractTextFromImage = async (imageFile, progressCallback) => {
+/**
+ * Reads the text in each image, in order, in the browser. One image at a time with one
+ * worker: a class of 30 photos at once would run a phone or laptop out of memory.
+ * @returns {Promise<{text?: string, error?: string}[]>} one entry per image; one photo
+ *   that can't be read doesn't lose the others.
+ */
+export async function readImages(images, onProgress = () => {}) {
+  let current = 0;
+  const worker = await createWorker('eng', 1, {
+    logger: (m) => {
+      if (m.status === 'recognizing text') onProgress((current + m.progress) / images.length);
+    },
+    errorHandler: () => {}, // failures arrive through the promise below
+  });
   try {
-    const base64Image = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = (error) => reject(error);
-      reader.readAsDataURL(imageFile);
-    });
-
-    const result = await Tesseract.recognize(base64Image, 'eng', {
-      logger: m => {
-        if (m.status === 'recognizing text' && typeof progressCallback === 'function') {
-          progressCallback(m.progress);
-        }
+    const results = [];
+    for (const image of images) {
+      try {
+        results.push({ text: (await worker.recognize(image)).data.text });
+      } catch {
+        results.push({ error: 'This photo could not be read.' });
       }
-    });
-
-    return result.data.text;
-  } catch (error) {
-    throw new Error(`Failed to extract text from image: ${error.message}`);
-  }
-};
-
-export const parseQuestions = (text) => {
-  const questions = [];
-  const lines = text.split('\n');
-  let currentQuestion = null;
-
-  // Supports: "1.", "1)", "Q1.", "Q1)", "Q1:", "Question 1:", "Problem 1:", "#1."
-  const questionRegex = /^(?:Q(?:uestion)?\s*|Problem\s*|#)?(\d+)[\.\)\:]\s*(.*)/i;
-
-  for (const line of lines) {
-    const trimmedLine = line.trim();
-    const match = trimmedLine.match(questionRegex);
-
-    if (match) {
-      // This line starts a new question
-      if (currentQuestion) {
-        questions.push(currentQuestion);
-      }
-      currentQuestion = {
-        number: match[1],
-        text: match[2],
-        answer: ''
-      };
-    } else if (currentQuestion) {
-      // This line is part of the current question
-      if (trimmedLine.toLowerCase().startsWith('answer:')) {
-        currentQuestion.answer = trimmedLine.replace(/^answer:/i, '').trim();
-      } else {
-        // If it's not an answer line, add it to the question text
-        currentQuestion.text += ' ' + trimmedLine;
-      }
+      current += 1;
+      onProgress(current / images.length);
     }
+    return results;
+  } finally {
+    await worker.terminate();
   }
-
-  // Add the last question if there is one
-  if (currentQuestion) {
-    questions.push(currentQuestion);
-  }
-
-  return questions;
-};
+}

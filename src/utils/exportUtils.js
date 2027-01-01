@@ -1,5 +1,6 @@
 // Export utilities for CSV, PDF, and other formats
-import { getLetterGrade, GRADE_HEX_COLORS } from './constants';
+import { GRADE_HEX_COLORS } from './constants';
+import { gradeLabel } from './scoring';
 
 /**
  * HTML-escape a string to prevent XSS in generated HTML reports.
@@ -14,107 +15,44 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
-/**
- * Export results to CSV format
- */
-export const exportToCSV = (results, filename = 'grades.csv') => {
-  if (!results || results.length === 0) {
-    throw new Error('No results to export');
-  }
-
-  const headers = [
-    'Student Number',
-    'Student Name',
-    'Test Type',
-    'Score',
-    'Total Questions',
-    'Percentage',
-    'Grade',
-    'Questions Correct',
-    'Questions Incorrect'
-  ];
-
-  const rows = results.map(result => {
-    const verificationResult = result.verificationResult || [];
-    const isArray = Array.isArray(verificationResult);
-    const correct = isArray ? verificationResult.filter(q => q.correct).length : 0;
-    const total = isArray ? verificationResult.length : 0;
-    const percentage = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
-    const grade = getLetterGrade(percentage);
-
-    const correctQuestions = isArray
-      ? verificationResult.filter(q => q.correct).map(q => q.questionNumber).join('; ')
-      : '';
-    const incorrectQuestions = isArray
-      ? verificationResult.filter(q => !q.correct).map(q => q.questionNumber).join('; ')
-      : '';
-
-    return [
-      result.studentNumber,
-      result.studentName,
-      result.testType,
-      correct,
-      total,
-      percentage + '%',
-      grade,
-      correctQuestions,
-      incorrectQuestions
-    ];
-  });
-
-  const csvContent = [
-    headers.join(','),
-    ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-  ].join('\n');
-
-  downloadFile(csvContent, filename, 'text/csv');
+/** One CSV cell. A leading apostrophe stops spreadsheets running "=..." as a formula. */
+const csvCell = (value) => {
+  const text = String(value ?? '');
+  return `"${(/^[=@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
 };
+export const toCSV = (rows) => rows.map(row => row.map(csvCell).join(',')).join('\n');
 
-/**
- * Export detailed results with per-question breakdown
- */
-export const exportDetailedCSV = (results, filename = 'detailed_grades.csv') => {
-  if (!results || results.length === 0) {
-    throw new Error('No results to export');
-  }
+/** Reads one CSV line, including quoted cells such as "Lee, Chris". */
+export const parseCSVLine = (line) =>
+  [...line.matchAll(/(?:^|,)\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))/g)]
+    .map(([, quoted, plain]) => (quoted !== undefined ? quoted.replace(/""/g, '"') : plain).trim());
 
-  const headers = [
-    'Student Number',
-    'Student Name',
-    'Question Number',
-    'Question Text',
-    'Student Answer',
-    'Correct Answer',
-    'Is Correct',
-    'Explanation'
-  ];
+const questionNumbers = (result, wanted) =>
+  result.verificationResult.filter(q => q.correct === wanted).map(q => q.questionNumber).join('; ');
 
-  const rows = [];
-  results.forEach(result => {
-    const verificationResult = result.verificationResult || [];
-    if (Array.isArray(verificationResult)) {
-      verificationResult.forEach(q => {
-        rows.push([
-          result.studentNumber,
-          result.studentName,
-          q.questionNumber,
-          q.text,
-          q.studentAnswer,
-          q.correctAnswer,
-          q.correct ? 'Yes' : 'No',
-          q.explanation
-        ]);
-      });
-    }
-  });
+/** Simple results. A paper that could not be checked says so instead of showing 0%. */
+export const resultsCSV = (results, rubric) => toCSV([
+  ['Student Number', 'Student Name', 'Test Type', 'Points', 'Points Possible', 'Percentage', 'Grade', 'Questions Correct', 'Questions Incorrect'],
+  ...results.map(r => r.graded
+    ? [r.studentNumber, r.studentName, r.testType, r.earned, r.possible, `${r.percentage.toFixed(1)}%`,
+      gradeLabel(r.percentage, rubric), questionNumbers(r, true), questionNumbers(r, false)]
+    : [r.studentNumber, r.studentName, r.testType, '', '', 'Not graded', '', '', '']),
+]);
 
-  const csvContent = [
-    headers.join(','),
-    ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-  ].join('\n');
+export const exportToCSV = (results, rubric, filename = 'grades.csv') =>
+  downloadFile(resultsCSV(results, rubric), filename, 'text/csv');
 
-  downloadFile(csvContent, filename, 'text/csv');
-};
+/** Every answer of every student. */
+export const detailedCSV = (results) => toCSV([
+  ['Student Number', 'Student Name', 'Question Number', 'Question Text', 'Student Answer', 'Correct Answer', 'Result', 'Explanation'],
+  ...results.filter(r => r.graded).flatMap(r => r.verificationResult.map(q => [
+    r.studentNumber, r.studentName, q.questionNumber, q.text, q.studentAnswer, q.correctAnswer,
+    q.correct ? 'Correct' : q.partial ? 'Partly correct' : 'Incorrect', q.explanation,
+  ])),
+]);
+
+export const exportDetailedCSV = (results, filename = 'detailed_grades.csv') =>
+  downloadFile(detailedCSV(results), filename, 'text/csv');
 
 /**
  * Export class analytics summary
@@ -152,7 +90,7 @@ export const exportAnalyticsSummary = (analytics, filename = 'class_analytics.cs
  * Generate PDF report (returns HTML for printing).
  * All user-supplied data is HTML-escaped to prevent XSS.
  */
-export const generatePDFReport = (results, analytics, className = 'Math Class') => {
+export const generatePDFReport = (analytics, className = 'Math Class', rubric) => {
   const date = new Date().toLocaleDateString();
   const safeClassName = escapeHtml(className);
 
@@ -219,14 +157,14 @@ export const generatePDFReport = (results, analytics, className = 'Math Class') 
         ${[...analytics.studentScores]
           .sort((a, b) => b.percentage - a.percentage)
           .map((student, idx) => {
-            const grade = getLetterGrade(student.percentage);
+            const grade = gradeLabel(student.percentage, rubric);
             return `
               <tr>
                 <td>${idx + 1}</td>
                 <td>${escapeHtml(student.studentName)}</td>
-                <td>${student.score}/${student.total}</td>
+                <td>${student.earned}/${student.possible}</td>
                 <td>${student.percentage.toFixed(0)}%</td>
-                <td class="grade-${grade}">${grade}</td>
+                <td class="grade-${grade.charAt(0)}">${grade}</td>
               </tr>
             `;
           }).join('')}
@@ -239,7 +177,7 @@ export const generatePDFReport = (results, analytics, className = 'Math Class') 
         <tr><th>Question</th><th>Success Rate</th><th>Correct</th><th>Total</th></tr>
         ${analytics.questionAnalysis.map(q => `
           <tr>
-            <td>Q${escapeHtml(String(q.questionNumber))}: ${escapeHtml((q.text || '').substring(0, 50))}...</td>
+            <td>Q${escapeHtml(String(q.questionNumber))}: ${escapeHtml(q.text || '')}</td>
             <td>${q.successRate.toFixed(0)}%</td>
             <td>${q.correctCount}</td>
             <td>${q.totalCount}</td>
@@ -269,8 +207,8 @@ export const generatePDFReport = (results, analytics, className = 'Math Class') 
 /**
  * Open PDF report in new window for printing
  */
-export const openPDFReport = (results, analytics, className) => {
-  const html = generatePDFReport(results, analytics, className);
+export const openPDFReport = (analytics, className, rubric) => {
+  const html = generatePDFReport(analytics, className, rubric);
   const printWindow = window.open('', '_blank');
   if (printWindow) {
     printWindow.document.write(html);
@@ -281,26 +219,17 @@ export const openPDFReport = (results, analytics, className) => {
 /**
  * Export for Google Sheets (tab-separated values)
  */
-export const exportForGoogleSheets = (results, filename = 'grades_for_sheets.tsv') => {
-  if (!results || results.length === 0) {
-    throw new Error('No results to export');
-  }
-
-  const headers = ['Student Name', 'Score', 'Percentage', 'Grade'];
-  const rows = results.map(result => {
-    const verificationResult = result.verificationResult || [];
-    const isArray = Array.isArray(verificationResult);
-    const correct = isArray ? verificationResult.filter(q => q.correct).length : 0;
-    const total = isArray ? verificationResult.length : 0;
-    const percentage = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
-    return [result.studentName, `${correct}/${total}`, percentage + '%', getLetterGrade(percentage)];
-  });
-
-  const tsvContent = [headers.join('\t'), ...rows.map(row => row.join('\t'))].join('\n');
-  downloadFile(tsvContent, filename, 'text/tab-separated-values');
+export const exportForGoogleSheets = (results, rubric, filename = 'grades_for_sheets.tsv') => {
+  const rows = [
+    ['Student Name', 'Score', 'Percentage', 'Grade'],
+    ...results.map(r => r.graded
+      ? [r.studentName, `${r.earned}/${r.possible}`, `${r.percentage.toFixed(1)}%`, gradeLabel(r.percentage, rubric)]
+      : [r.studentName, '', 'Not graded', '']),
+  ];
+  downloadFile(rows.map(row => row.join('\t')).join('\n'), filename, 'text/tab-separated-values');
 };
 
-const downloadFile = (content, filename, mimeType) => {
+export const downloadFile = (content, filename, mimeType) => {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

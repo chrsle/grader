@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
+import { MAX_FILE_SIZE, VALID_IMAGE_TYPES } from '../utils/constants';
 
 const DragDropUpload = ({
   onFilesSelected,
-  accept = 'image/*',
+  accept = VALID_IMAGE_TYPES.join(','),
   multiple = true,
   maxFiles = 50,
-  maxSizeMB = 5,
+  maxSizeMB = MAX_FILE_SIZE / 1024 / 1024,
   children,
   className = ''
 }) => {
@@ -28,14 +29,10 @@ const DragDropUpload = ({
       }
 
       // Check file type
-      const isValidType = acceptedTypes.some(type => {
-        if (type === 'image/*') return file.type.startsWith('image/');
-        if (type === '.csv') return file.name.endsWith('.csv') || file.type === 'text/csv';
-        return file.type === type || file.name.endsWith(type);
-      });
+      const isValidType = acceptedTypes.includes(file.type);
 
       if (!isValidType) {
-        errors.push(`${file.name}: Invalid file type`);
+        errors.push(`${file.name}: use a JPEG, PNG or WebP photo`);
         continue;
       }
 
@@ -139,7 +136,7 @@ const DragDropUpload = ({
               {' '}or drag and drop
             </p>
             <p className="text-sm text-gray-500 mt-1">
-              {accept === 'image/*' ? 'PNG, JPG, GIF' : accept} up to {maxSizeMB}MB
+              JPEG, PNG or WebP up to {maxSizeMB}MB
               {multiple && ` (max ${maxFiles} files)`}
             </p>
           </div>

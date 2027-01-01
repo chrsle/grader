@@ -1,125 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { getLetterGrade, getGradeDistribution, GRADE_BOUNDARIES, GRADE_COLORS, DISTRIBUTION_BAR_COLORS } from '../utils/constants';
+import { GRADE_BOUNDARIES, GRADE_COLORS, DISTRIBUTION_BAR_COLORS } from '../utils/constants';
+import { gradeLabel } from '../utils/scoring';
 
-const ClassAnalytics = ({ results }) => {
-  const analytics = useMemo(() => {
-    if (!results || results.length === 0) return null;
-
-    // Calculate scores for each student
-    const studentScores = results.map(result => {
-      if (!Array.isArray(result.verificationResult)) {
-        return { score: 0, total: 0, percentage: 0 };
-      }
-      const correct = result.verificationResult.filter(q => q.correct).length;
-      const total = result.verificationResult.length;
-      return {
-        studentNumber: result.studentNumber,
-        studentName: result.studentName,
-        score: correct,
-        total,
-        percentage: total > 0 ? (correct / total) * 100 : 0
-      };
-    });
-
-    // Overall statistics
-    const percentages = studentScores.map(s => s.percentage);
-    const average = percentages.reduce((a, b) => a + b, 0) / percentages.length;
-    const sorted = [...percentages].sort((a, b) => a - b);
-    const median = sorted.length % 2 === 0
-      ? (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
-      : sorted[Math.floor(sorted.length / 2)];
-    const highest = Math.max(...percentages);
-    const lowest = Math.min(...percentages);
-    const passRate = (percentages.filter(p => p >= GRADE_BOUNDARIES.D).length / percentages.length) * 100;
-    const perfectScores = percentages.filter(p => p === 100).length;
-
-    // Standard deviation
-    const squaredDiffs = percentages.map(p => Math.pow(p - average, 2));
-    const avgSquaredDiff = squaredDiffs.reduce((a, b) => a + b, 0) / percentages.length;
-    const stdDev = Math.sqrt(avgSquaredDiff);
-
-    // Score distribution buckets
-    const distribution = getGradeDistribution(percentages);
-
-    // Per-question analysis
-    const questionStats = {};
-    results.forEach(result => {
-      if (!Array.isArray(result.verificationResult)) return;
-      result.verificationResult.forEach(question => {
-        const qNum = question.questionNumber;
-        if (!questionStats[qNum]) {
-          questionStats[qNum] = {
-            questionNumber: qNum,
-            text: question.text,
-            correctCount: 0,
-            totalCount: 0,
-            incorrectAnswers: [],
-            correctAnswer: question.correctAnswer
-          };
-        }
-        questionStats[qNum].totalCount++;
-        if (question.correct) {
-          questionStats[qNum].correctCount++;
-        } else {
-          questionStats[qNum].incorrectAnswers.push({
-            answer: question.studentAnswer,
-            explanation: question.explanation
-          });
-        }
-      });
-    });
-
-    // Calculate success rate for each question and find most missed
-    const questionAnalysis = Object.values(questionStats).map(q => ({
-      ...q,
-      successRate: q.totalCount > 0 ? (q.correctCount / q.totalCount) * 100 : 0,
-      missedCount: q.totalCount - q.correctCount
-    })).sort((a, b) => a.successRate - b.successRate);
-
-    // Find common wrong answers
-    const commonMistakes = questionAnalysis
-      .filter(q => q.missedCount > 0)
-      .slice(0, 3)
-      .map(q => {
-        // Group incorrect answers
-        const answerCounts = {};
-        q.incorrectAnswers.forEach(ia => {
-          const ans = ia.answer || 'No answer';
-          answerCounts[ans] = (answerCounts[ans] || 0) + 1;
-        });
-        const sortedAnswers = Object.entries(answerCounts)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 2);
-        return {
-          ...q,
-          commonWrongAnswers: sortedAnswers
-        };
-      });
-
-    return {
-      studentScores,
-      overall: {
-        average,
-        median,
-        highest,
-        lowest,
-        passRate,
-        perfectScores,
-        stdDev,
-        totalStudents: results.length
-      },
-      distribution,
-      questionAnalysis,
-      commonMistakes
-    };
-  }, [results]);
-
-  if (!analytics) {
-    return null;
-  }
+const ClassAnalytics = ({ analytics, rubric }) => {
+  if (!analytics) return null;
 
   const { overall, distribution, questionAnalysis, commonMistakes, studentScores } = analytics;
 
@@ -298,15 +185,15 @@ const ClassAnalytics = ({ results }) => {
                 {[...studentScores]
                   .sort((a, b) => b.percentage - a.percentage)
                   .map((student, idx) => {
-                    const grade = getLetterGrade(student.percentage);
+                    const grade = gradeLabel(student.percentage, rubric);
                     return (
-                      <tr key={student.studentNumber} className="border-b hover:bg-gray-50">
+                      <tr key={student.studentNumber} className="border-b hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="py-2 px-2">{idx + 1}</td>
                         <td className="py-2 px-2">{student.studentName}</td>
-                        <td className="py-2 px-2 text-center">{student.score}/{student.total}</td>
+                        <td className="py-2 px-2 text-center">{student.earned}/{student.possible}</td>
                         <td className="py-2 px-2 text-center">{student.percentage.toFixed(0)}%</td>
                         <td className="py-2 px-2 text-center">
-                          <span className={`px-2 py-1 rounded ${GRADE_COLORS[grade]}`}>
+                          <span className={`px-2 py-1 rounded ${GRADE_COLORS[grade === 'Pass' ? 'A' : grade.charAt(0)] || ''}`}>
                             {grade}
                           </span>
                         </td>
