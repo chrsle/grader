@@ -1,0 +1,30 @@
+Grader helps teachers, tutors and homeschooling parents get through a stack of math papers.
+
+1. Photograph your answer key, or type it. Look over what was read and fix anything that's off.
+2. Photograph a paper. Your iPhone turns it into text, and you look that over too.
+3. Get a suggested mark and a short reason for every question. Change any mark with a tap.
+
+YOU DECIDE THE GRADE
+An AI suggests the marks, and it can be wrong. Nothing is final until you say so. If the checker skips a question, Grader asks you to mark it instead of counting it wrong.
+
+MADE FOR HOW YOU GRADE
+• Points for each question
+• Credit for partly right answers, as much as you choose
+• A to F, pluses and minuses, pass or fail, or percentages only
+• Share every mark as a spreadsheet
+
+CAREFUL WITH STUDENTS' WORK
+• Photos are read on your iPhone and never leave it
+• Papers have numbers, not names, and the app reminds you to cover names
+• Grader asks before it sends a paper's text to OpenAI to be checked, and you can take that back in Settings
+• Answer keys and marks stay on your iPhone
+• No account, no ads, no tracking
+
+GRADER PLUS
+Check 20 papers a month for free, every month. Grader Plus is a monthly subscription that raises that to 1,000. Everything else is free for everyone.
+
+The subscription renews every month until you cancel, in the Settings app under your name, then Subscriptions. Payment is charged to your Apple Account.
+
+Works best with printed text and neat writing, one numbered question to a line. Checking a paper needs an internet connection.
+
+Terms of use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

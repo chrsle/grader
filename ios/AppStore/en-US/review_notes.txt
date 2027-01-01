@@ -1,0 +1,15 @@
+No account or sign-in is needed. Every download gets 20 free checks a month, so everything can be tried without buying.
+
+HOW TO TRY IT
+1. Write or print a page with a few numbered sums, such as: 1. 3 + 4 = 7
+2. Tap New Answer Key, then Scan with the camera (or Choose photos, or Add a question to type it). Tap Save.
+3. Tap Check a Paper and photograph a second page with answers, such as: 1. 7. You can also type the answers in the text box.
+4. Tap Check This Paper. The first time, Grader asks for permission.
+
+AI AND PERMISSION (5.1.2(i))
+Photos are read on the iPhone with Apple's Vision framework and never leave it. Before the first check, a screen names OpenAI, says what is sent (the text of the paper and the answer key) and how long it is kept, and asks for permission. Not Now sends nothing. Permission can be withdrawn under Settings > AI. The marks are suggestions: the app says AI can be wrong, and the teacher can change every one.
+
+The app is for teachers and other adults, not for children. It asks for no names, and reminds the teacher to cover students' names.
+
+IN-APP PURCHASE
+Grader Plus (com.chrsle.grader.plus.monthly) is a monthly auto-renewable subscription that raises the allowance from 20 to 1,000 checks a month. To reach it: Settings (gear on the first screen) > Get Grader Plus. Restore Purchases is on the same screen and in Settings.

@@ -1,0 +1,87 @@
+name: Release iPhone app
+
+# Archives, signs and uploads Grader to TestFlight. Run it by hand from the Actions tab.
+# ios/README.md, "Before you launch", lists what has to be done first.
+#
+# Signing is automatic: Xcode makes the certificate and profile through an App Store Connect
+# API key. Repository secrets: ASC_KEY_ID (the key's ID), ASC_ISSUER_ID (shown above the list
+# of keys) and ASC_KEY (the text of the .p8 file).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ready:
+    name: Ready to ship?
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: App Store Connect key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY; do
+            [ -n "${!name}" ] || { echo "::error::Add the $name repository secret; see the top of release.yml"; exit 1; }
+          done
+      - name: The site is set and answering
+        run: |
+          site=$(ios/scripts/check-site.sh) || { echo "::error::Set GRADER_SITE in ios/Config/Site.xcconfig"; exit 1; }
+          curl -fsS -m 20 -o /dev/null "$site/privacy" || { echo "::error::$site/privacy does not answer"; exit 1; }
+
+  testflight:
+    name: Archive and upload to TestFlight
+    needs: ready
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the App Store Connect key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/AuthKey.p8"
+          echo "AUTH=-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/keys/AuthKey.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID" >> "$GITHUB_ENV"
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Archive (build number ${{ github.run_number }})
+        run: |
+          xcodebuild -version
+          xcodebuild archive -quiet $AUTH -project Grader.xcodeproj -scheme Grader -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Grader.xcarchive \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}
+      - name: Upload to TestFlight
+        run: |
+          cat > build/ExportOptions.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>YF36CQGD88</string>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive $AUTH -archivePath build/Grader.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/export
+          echo "Uploaded build ${{ github.run_number }}. It appears in TestFlight once Apple has processed it."
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
