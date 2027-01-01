@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import plan from '../../shared/app-plan.json';
+import contract from '../../shared/check-case.json';
 import { makeChain, signToken } from './apple';
 import { request, startOpenAI, startSupabase } from './stubs';
 
@@ -49,6 +50,16 @@ describe('a free user', () => {
     expect(reply).toMatchObject({ status: 200, allowance: { plan: 'free', used: 1, limit: plan.freeChecksPerMonth } });
     expect(reply.result[0]).toMatchObject({ questionNumber: '1', correct: true });
     expect(reply.allowance.resetsAt).toMatch(/^\d{4}-\d\d-01T00:00:00Z$/);
+  });
+
+  it('gets exactly the replies the iPhone app is tested against', async () => {
+    const atReset = ({ allowance, ...reply }) => {
+      expect(allowance.resetsAt).toMatch(/^\d{4}-\d\d-01T00:00:00Z$/);
+      return { ...reply, allowance: { ...allowance, resetsAt: contract.reply.allowance.resetsAt } };
+    };
+    expect(atReset(await check(contract.request))).toEqual({ status: 200, ...contract.reply });
+    useUp(plan.freeChecksPerMonth);
+    expect(atReset(await check(contract.request))).toEqual({ status: 402, ...contract.refusal });
   });
 
   it('is stopped at the limit by the server, before anything is spent', async () => {

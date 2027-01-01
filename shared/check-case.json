@@ -1,0 +1,29 @@
+{
+  "about": "One check, as the iPhone app sends it and the server answers it. Both sides are tested against this file.",
+  "request": {
+    "key": [
+      { "number": "1", "text": "2 + 2", "answer": "4", "points": 3 },
+      { "number": "2", "text": "", "answer": "15", "points": 1 }
+    ],
+    "work": "1. 4"
+  },
+  "reply": {
+    "result": [
+      {
+        "questionNumber": "1", "text": "2 + 2", "studentAnswer": "4", "correctAnswer": "4",
+        "correct": true, "partial": false, "needsReview": false, "explanation": "Right.", "points": 3
+      },
+      {
+        "questionNumber": "2", "text": "", "studentAnswer": "No answer found", "correctAnswer": "15",
+        "correct": false, "partial": false, "needsReview": true,
+        "explanation": "The checker skipped this question. Please mark it yourself.", "points": 1
+      }
+    ],
+    "allowance": { "plan": "free", "used": 1, "limit": 20, "resetsAt": "2027-02-01T00:00:00Z" }
+  },
+  "refusal": {
+    "error": "You have used all your checks for this month.",
+    "code": "allowance_used",
+    "allowance": { "plan": "free", "used": 20, "limit": 20, "resetsAt": "2027-02-01T00:00:00Z" }
+  }
+}
