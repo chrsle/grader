@@ -41,6 +41,19 @@ struct ModelTests {
         #expect(server.requests.isEmpty)
     }
 
+    /// Without a limit, the screen would stay on "Checking…" with no way out.
+    @Test func anAppStoreThatNeverAnswersEndsTheCheck() async throws {
+        let server = FakeServer(goodReply)
+        let model = try model(server) {
+            try await Task.sleep(for: .seconds(3600))
+            return AppStoreProof(appTransaction: "late", subscription: nil)
+        }
+        model.update { $0.mayUseAI = true }
+        await #expect(throws: CheckError.appStoreSilent) { try await model.check("1. 4", key: key.id, patience: .milliseconds(50)) }
+        #expect(server.requests.isEmpty)
+        #expect(model.key(key.id)?.papers.isEmpty == true)
+    }
+
     @Test func aCheckedPaperIsSaved() async throws {
         let model = try model(FakeServer(goodReply))
         model.update { $0.mayUseAI = true }

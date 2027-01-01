@@ -36,6 +36,7 @@ public enum CheckError: Error, Equatable, Sendable {
     case offline
     case allowanceUsed(Allowance)
     case appNotVerified
+    case appStoreSilent
     /// The server's own words, written for the person.
     case refused(String)
     case unreadable
@@ -46,6 +47,7 @@ public enum CheckError: Error, Equatable, Sendable {
         case .offline: "Couldn't reach Grader. Check your connection and try again."
         case .allowanceUsed: "You've used all your checks for this month."
         case .appNotVerified: "The App Store couldn't confirm this copy of Grader. Confirm with your Apple Account and try again."
+        case .appStoreSilent: "The App Store didn't answer, so nothing was sent. Check your connection and try again."
         case .refused(let message): message
         case .unreadable: "Grader got an answer it couldn't read. Update the app or try again later."
         }

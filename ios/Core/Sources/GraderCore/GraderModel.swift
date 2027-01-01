@@ -60,11 +60,11 @@ public final class GraderModel {
     }
 
     /// Sends a paper's text and its key to be checked, and saves the result as a new paper.
-    public func check(_ work: String, key id: UUID, now: Date = .now) async throws(CheckError) -> Paper {
+    /// - Parameter patience: how long to wait for the App Store, which sets no limit of its own.
+    public func check(_ work: String, key id: UUID, now: Date = .now, patience: Duration = .seconds(30)) async throws(CheckError) -> Paper {
         guard library.mayUseAI else { throw .notAllowed }
         guard let key = key(id) else { throw .unreadable }
-        let signed: AppStoreProof
-        do { signed = try await proof() } catch { throw .appNotVerified }
+        let signed = try await proof(within: patience)
         // Permission can be withdrawn while the App Store answers.
         guard library.mayUseAI else { throw .notAllowed }
 
@@ -83,6 +83,22 @@ public final class GraderModel {
         }
         guard let paper else { throw .unreadable }
         return paper
+    }
+
+    /// The App Store's answer, or an error once time is up. A late answer is ignored, not
+    /// cancelled: reading the subscription halfway would look like not having one.
+    private func proof(within limit: Duration) async throws(CheckError) -> AppStoreProof {
+        let (answers, answer) = AsyncStream<Result<AppStoreProof, CheckError>>.makeStream()
+        Task { [proof] in
+            do { answer.yield(.success(try await proof())) } catch { answer.yield(.failure(.appNotVerified)) }
+        }
+        let clock = Task {
+            try await Task.sleep(for: limit)
+            answer.yield(.failure(.appStoreSilent))
+        }
+        defer { clock.cancel() }
+        for await first in answers { return try first.get() }
+        throw .appStoreSilent
     }
 
     /// Everything on this iPhone, including the permission: the app asks again next time.
