@@ -1,115 +1,72 @@
-# Real-time Math Assignment Checker
+# Grader
 
-This project is a web application for processing and verifying student math assignments. Users can upload images of their assignments, and the application will extract text, verify the answers using OpenAI's API, and display the results. This version uses image uploads instead of a live webcam component.
+Checks math assignments against an answer key. A teacher photographs the key and the students' papers; the
+text is read from the photos on the device, OpenAI compares it with the key, and the teacher reviews the marks.
 
-## Table of Contents
+AI marking can be wrong. Every mark can be changed, and the teacher decides.
 
-- [Features](#features)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Configuration](#configuration)
-- [Project Structure](#project-structure)
-- [Contributing](#contributing)
-- [License](#license)
+There are two parts, and both use the same server:
 
-## Features
+- **Website** (`src/`): for one teacher or school. Roster, templates, rubric, class analytics, exports, practice problems.
+- **iPhone app** (`ios/`): photograph, check, review. See [ios/README.md](ios/README.md).
 
-- Upload images of math assignments.
-- Extract text from uploaded images using OCR.
-- Verify extracted answers using OpenAI's API.
-- Display the verification results.
+## Run it
 
-## Installation
+Needs Node 22.
 
-1. **Clone the repository:**
-
-   ```shgit clone https://github.com/yourusername/math-assignment-checker.git
-   cd math-assignment-checker
-   ```
-
-2. **Install dependencies:**
-
-   ```
-   sh npm install
-   ```
-
-3. **Set up environment variables:**
-
-   Create a `.env.local` file in the root directory and add your OpenAI and Supabase keys:
-
-   ```
-   OPENAI_API_KEY=your_openai_api_key
-   NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-   NEXT_PUBLIC_SUPABASE_KEY=your_supabase_key
-   ```
-
-4. **Start the development server:**
-
-   ```
-   sh npm run dev
-   ```
-
-   The application will be available at `http://localhost:3000`.
-
-## Usage
-
-1. **Open the application:**
-
-   Navigate to `http://localhost:3000` in your web browser.
-
-2. **Enter details:**
-
-   Fill in the test version, test name, and student name.
-
-3. **Upload image:**
-
-   Click on the "Upload Image" button and select an image of the student's math assignment.
-
-4. **Process image:**
-
-   Click on the "Process Image" button to start the text extraction and verification process.
-
-5. **View results:**
-
-   The extracted text and verification results will be displayed on the page.
-
-## Configuration
-
-### Environment Variables
-
-- `OPENAI_API_KEY`: Your OpenAI API key.
-- `NEXT_PUBLIC_SUPABASE_URL`: Your Supabase project URL.
-- `NEXT_PUBLIC_SUPABASE_KEY`: Your Supabase project key.
-
-## Project Structure
-
-```
-my-next-app/
-├── .env.local
-├── README.md
-├── next.config.js
-├── package.json
-├── public/
-│   ├── favicon.ico
-│   └── vercel.svg
-├── src/
-│   ├── app/
-│   │   ├── layout.js
-│   │   ├── page.js
-│   │   └── page.module.css
-│   ├── components/
-│   │   └── WebcamCapture.js (currently not used)
-│   ├── utils/
-│       ├── ocr.js
-│       ├── openai.js
-│       └── supabase.js
-└── yarn.lock
+```sh
+npm ci
+cp .env.example .env.local   # add your keys; the file says what each one is for
+npm run dev                  # http://localhost:3000
 ```
 
-## Contributing
+Without `API_SECRET_KEY`, local development skips the sign-in. Without Supabase, everything works except saving
+keys and results. Without `OPENAI_API_KEY`, checking and practice problems say they are not set up.
 
-Contributions are welcome! Please open an issue or submit a pull request for any changes or improvements.
+## Check it
+
+```sh
+npm run lint
+npm test          # unit and API tests; OpenAI and Supabase are local stand-ins
+npm run test:db   # the database rules, on a throwaway Postgres 15+
+npm run build
+```
+
+`npm test` needs `openssl`. CI runs all of these on every push.
+
+## How it works
+
+1. **Photos stay on the device.** The browser reads them with [Tesseract.js](https://github.com/naptha/tesseract.js),
+   which downloads its language file from a public CDN. One photo is one student. Printed text and neat writing work best.
+2. **The key is checked first.** `src/utils/questions.js` finds lines such as `1. 3 + 4 = 7` or `Answer: 15`.
+   Grading waits until every question has an answer.
+3. **`POST /api/verify`** sends the text and the key to OpenAI and returns one mark per question. The question and the
+   correct answer always come from the key. A skipped question is flagged, and a failed paper is never scored as zero.
+4. **Scores** follow the rubric: points, partial credit, passing score and grade scale (`src/utils/scoring.js`).
+   Changing the rubric re-marks what is on screen.
+5. **Nothing about students reaches the database** unless the teacher presses "Save to this site's database". The
+   roster, rubric, templates and results otherwise live in that browser.
+
+The website has one access code (`API_SECRET_KEY`) instead of accounts, so everyone who has the code shares the saved
+answer keys. The browser never talks to Supabase: the tables refuse everyone but the server.
+
+The iPhone app calls `POST /api/app/check`. It has no account: the server checks a token Apple signed for that download,
+counts checks per month, and gives subscribers a larger allowance. `APP_DAILY_CHECK_CAP` limits what everyone together can
+spend. The plan (free checks, product ID) is in `shared/app-plan.json`, and the rules both parts share are tested against
+the same `shared/*-cases.json` files.
+
+## Before you launch
+
+1. Create an OpenAI API key and set a monthly spending limit on it. Check that the model in `src/utils/constants.js` is
+   still offered, or set `OPENAI_MODEL`.
+2. Run `supabase/migrations/20270101000000_grader.sql` on your Supabase project. It keeps existing rows, but closes the
+   browser access the older site used, so deploy this version at the same time.
+3. If the older site was ever used: delete the photos in the `student_tests` bucket. They were reachable by anyone with a link.
+4. Set the values from `.env.example` in your host (for example Vercel), then deploy. Remove `NEXT_PUBLIC_SUPABASE_KEY`
+   and `NEXT_PUBLIC_API_KEY` if they are set.
+5. Decide whether your school needs parents' consent or a data agreement before student work goes to OpenAI.
+6. For the iPhone app, follow [ios/README.md](ios/README.md).
 
 ## License
 
-This project is licensed under the MIT License.
+MIT
