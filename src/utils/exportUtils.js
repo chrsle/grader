@@ -188,7 +188,7 @@ export const generatePDFReport = (analytics, className = 'Math Class', rubric) =
       <h2>Areas Needing Review</h2>
       ${analytics.commonMistakes.map(q => `
         <div style="margin: 10px 0; padding: 10px; background: #fef2f2; border-left: 4px solid #ef4444;">
-          <strong>Question ${escapeHtml(String(q.questionNumber))}</strong> (${q.missedCount} students missed)<br>
+          <strong>Question ${escapeHtml(String(q.questionNumber))}</strong> (${q.missedCount} ${q.missedCount === 1 ? 'student' : 'students'} missed)<br>
           ${escapeHtml(q.text)}<br>
           <span style="color: green;">Correct: ${escapeHtml(String(q.correctAnswer))}</span>
         </div>

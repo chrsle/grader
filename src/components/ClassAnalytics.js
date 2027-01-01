@@ -137,7 +137,7 @@ const ClassAnalytics = ({ analytics, rubric }) => {
                   <div className="flex items-center gap-2 mb-1">
                     <span className="font-semibold">Question {q.questionNumber}</span>
                     <span className="text-sm text-red-600">
-                      ({q.missedCount} students missed)
+                      ({q.missedCount} {q.missedCount === 1 ? "student" : "students"} missed)
                     </span>
                   </div>
                   <p className="text-sm text-gray-700 mb-2">{q.text}</p>

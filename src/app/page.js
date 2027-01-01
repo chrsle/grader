@@ -397,7 +397,7 @@ function Grader({ onSignOut }) {
               </div>
             )}
             <div className="p-3 border-t dark:border-gray-700 flex items-center gap-4 text-sm text-gray-500">
-              <a href="/privacy" className="underline">Privacy</a>
+              <a href="/privacy" className="underline inline-flex items-center">Privacy</a>
               {onSignOut && <button onClick={onSignOut} className="underline">Sign out</button>}
             </div>
           </div>
