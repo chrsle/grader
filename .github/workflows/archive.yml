@@ -1,0 +1,70 @@
+name: Unsigned archive
+
+# Builds the app exactly as it goes to the App Store, but without signing it, so this needs no
+# certificate, key or secret. The signing and the upload happen somewhere else.
+on:
+  workflow_dispatch:
+  # GitHub only offers the button above for workflows on the default branch. Until this file is
+  # there, pushing a change to it starts it.
+  push:
+    paths:
+      - ".github/workflows/archive.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archive-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: Grader.xcodeproj
+  SCHEME: Grader
+
+jobs:
+  archive:
+    name: Build the unsigned archive
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Archive
+        # Until the real address is in Config/Site.xcconfig, this uses one that can't exist. The
+        # signing script refuses an app built with it, so a test build can't reach the App Store.
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          site=$(scripts/check-site.sh) || { site=https://grader.invalid; echo "::warning::GRADER_SITE is not set, so this archive is only a test"; }
+          xcodebuild archive -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/$SCHEME.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO GRADER_SITE="$site" 2>&1 \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error: |ARCHIVE (SUCCEEDED|FAILED)" \
+            || { tail -40 "$RUNNER_TEMP/archive.log"; exit 1; }
+      - name: Add the symbols that make crash reports readable
+        # Xcode's own App Store export does this, and only a Mac can.
+        run: |
+          cd "$RUNNER_TEMP/$SCHEME.xcarchive"
+          mkdir Symbols
+          for dsym in dSYMs/*.dSYM; do
+            xcrun symbols -noTextInSOD -noDaemon -arch all -symbolsPackageDir Symbols "$dsym" > /dev/null
+          done
+          ls -l Symbols
+      - name: Zip it
+        # As one file, because an artifact loses which files are programs.
+        run: |
+          cd "$RUNNER_TEMP"
+          zip -qry "$SCHEME.xcarchive.zip" "$SCHEME.xcarchive"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-archive
+          path: ${{ runner.temp }}/${{ env.SCHEME }}.xcarchive.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
