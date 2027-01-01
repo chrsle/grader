@@ -5,16 +5,12 @@ import XCTest
 /// the server are stand-ins (App/Demo.swift): the page is really read, and the purchase goes
 /// through StoreKit's local test store.
 final class FlowTests: AppTestCase {
-    func testCheckingAPaper() {
+    /// Nothing may be sent before the teacher says yes, and saying no first loses nothing.
+    func testAskingBeforeSending() {
         launch(checksUsed: 3)
-        snapshot("welcome")
-        makeKey(named: "Warm-up quiz", snapshot: "3-key")
-
+        makeKey(named: "Warm-up quiz")
         app.buttons["Check a Paper"].tap()
         photograph()
-        snapshot("4-look-over")
-
-        // Nothing may be sent before the teacher says yes.
         app.buttons["Check This Paper"].tap()
         XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 10))
         XCTAssertTrue(text(containing: "OpenAI, an AI company").exists)
@@ -25,6 +21,20 @@ final class FlowTests: AppTestCase {
         XCTAssertFalse(app.navigationBars["Paper 1"].waitForExistence(timeout: 4))
         XCTAssertTrue(text(containing: "20 free checks a month").exists, "the server hasn't heard from us, so there is no count yet")
 
+        app.buttons["Check This Paper"].tap()
+        XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 10))
+        app.buttons["Allow"].tap()
+        XCTAssertTrue(app.navigationBars["Paper 1"].waitForExistence(timeout: 20))
+    }
+
+    func testCheckingAPaper() {
+        launch(checksUsed: 3)
+        snapshot("welcome")
+        makeKey(named: "Warm-up quiz", snapshot: "3-key")
+
+        app.buttons["Check a Paper"].tap()
+        photograph()
+        snapshot("4-look-over")
         app.buttons["Check This Paper"].tap()
         XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 10))
         app.buttons["Allow"].tap()

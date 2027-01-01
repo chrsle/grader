@@ -53,6 +53,9 @@ jobs:
           done
           test "$(plutil -extract GraderSite raw "$app/Info.plist")" = https://grader.invalid
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$(plutil -extract bundleId raw "$app/app-plan.json")"
+          # iPhone only: an app that also claims iPad needs iPad screenshots and is reviewed on one.
+          python3 -c 'import plistlib, sys; sys.exit(plistlib.load(open(sys.argv[1], "rb"))["UIDeviceFamily"] != [1])' "$app/Info.plist" \
+            || { echo "::error::Grader.app is not iPhone only"; exit 1; }
           if grep -q GRADER_DEMO "$app/Grader"; then echo "::error::test code is in the Release app"; exit 1; fi
       - name: Purchase, page reading and UI tests, with screenshots
         if: success() || failure()
@@ -90,12 +93,15 @@ jobs:
           for look in light dark; do
             xcrun xcresulttool export attachments --path "$look.xcresult" --output-path "attachments-$look" || continue
             # Attachments are saved under IDs; the manifest has the names the tests gave them.
-            # A failed test also leaves what was on screen, as text. Videos are too big to keep.
+            # A failed test also leaves what was on screen, as text, many times under one name: each
+            # is kept under its time. Quotes go, because the upload refuses them. Videos are too big.
             python3 - "attachments-$look" <<'PY'
           import json, re, shutil, sys
           for test in json.load(open(sys.argv[1] + "/manifest.json")):
               for item in test.get("attachments", []):
                   name = re.sub(r"_\d+_[0-9A-F-]{36}", "", item["suggestedHumanReadableName"])
+                  name = re.sub(r"[^\w .-]", "", name)
+                  if name.endswith(".txt"): name = f"failed {item.get('timestamp', '')} {item['exportedFileName'][:4]} {name}"
                   if name.endswith((".png", ".txt")): shutil.copy(sys.argv[1] + "/" + item["exportedFileName"], "screenshots/" + name)
           PY
           done
