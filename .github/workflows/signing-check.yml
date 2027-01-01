@@ -42,8 +42,8 @@ jobs:
           for item in Grader/Payload/Grader.app Tiny/Payload/Tiny.app{,/PlugIns/TinyWidget.appex,/Frameworks/TinyKit.framework,/Frameworks/libswiftTiny.dylib}; do
             echo "=== $item"
             codesign --verify --deep --strict --verbose=4 "$item"; code=$?; echo "structure: exit $code"; [ $code = 0 ] || bad=1
-            codesign --verify -R="=$name and $issuer" "$item" && echo "certificate chain: as Apple's, apart from who issued it" || bad=1
-            codesign --verify -R='=anchor apple generic' "$item" 2> why && bad=1 || echo "trust: refused, as it must be: $(tail -1 why)"
+            codesign --verify -R="$name and $issuer" "$item" && echo "certificate chain: as Apple's, apart from who issued it" || bad=1
+            codesign --verify -R='anchor apple generic' "$item" 2> why && bad=1 || echo "trust: refused, as it must be: $(tail -1 why)"
           done
           for app in Grader/Payload/Grader.app Tiny/Payload/Tiny.app Tiny/Payload/Tiny.app/PlugIns/TinyWidget.appex; do
             echo "=== entitlements of $app"; codesign -d --entitlements - "$app" 2> /dev/null
