@@ -20,7 +20,9 @@ export async function askForJson({ system, user, temperature }) {
       model: OPENAI_MODEL,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       response_format: { type: 'json_object' },
-      max_tokens: OPENAI_MAX_TOKENS,
+      max_completion_tokens: OPENAI_MAX_TOKENS,
+      // The model reasons unless told not to, which would use up the tokens above and refuse a temperature.
+      reasoning_effort: 'none',
       store: false, // don't keep completions in the OpenAI dashboard
       temperature,
     });

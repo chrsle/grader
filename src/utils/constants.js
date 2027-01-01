@@ -81,7 +81,7 @@ export const VALID_IMAGE_TYPES = [
 ];
 
 // --- OpenAI ---
-export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-6-luna';
 export const OPENAI_MAX_TOKENS = parseInt(process.env.OPENAI_MAX_TOKENS, 10) || 6000;
 export const OPENAI_GRADING_TEMPERATURE = parseFloat(process.env.OPENAI_GRADING_TEMPERATURE) || 0.1;
 export const OPENAI_GENERATION_TEMPERATURE = parseFloat(process.env.OPENAI_GENERATION_TEMPERATURE) || 0.7;
