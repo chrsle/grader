@@ -48,6 +48,7 @@ enum Links {
         return url
     }()
     static let privacy = site.appending(path: "privacy")
+    static let support = URL(string: "mailto:notcarolfolt@gmail.com")!
     /// Apple's standard license agreement, which covers apps without their own.
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 

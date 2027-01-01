@@ -2,7 +2,7 @@ import plan from '../../../shared/app-plan.json';
 
 export const metadata = { title: 'Privacy - Grader' };
 
-const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'notcarolfolt@gmail.com';
 
 const H = ({ children }) => <h2 className="text-lg font-semibold pt-4">{children}</h2>;
 
@@ -55,7 +55,7 @@ export default function Privacy() {
       <p>Our hosting company&apos;s logs include the internet address of each request for a short time, to keep the service running and stop abuse.</p>
 
       <H>Questions, or something to delete</H>
-      <p>{contact ? <>Write to <a className="underline" href={`mailto:${contact}`}>{contact}</a>.</> : 'Ask whoever gave you access to this site.'}</p>
+      <p>Write to <a className="underline" href={`mailto:${contact}`}>{contact}</a>.</p>
       <p className="text-sm text-gray-500">Last changed January 1, 2027.</p>
     </main>
   );

@@ -20,5 +20,5 @@ Not collected, and why:
 **Still needed in App Store Connect**
 
 - Privacy policy URL: your site's address followed by `/privacy`.
-- Support URL: a page where people can reach you. There isn't one yet.
+- Support URL: a page where people can reach you. There isn't one yet. The support address is notcarolfolt@gmail.com.
 - Age rating: answer the questions for an app for adults who teach. Don't choose the Kids category.

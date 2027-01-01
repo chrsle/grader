@@ -47,6 +47,7 @@ struct SettingsView: View {
                         : "Keys and results are kept on this iPhone and in your own iPhone backup, not on our server.")
                 }
                 Section {
+                    Link("Contact support", destination: Links.support)
                     Link("Privacy policy", destination: Links.privacy)
                     Link("Terms of use", destination: Links.terms)
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
