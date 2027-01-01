@@ -12,6 +12,7 @@ struct PaywallView: View {
 
     var body: some View {
         Paywall(
+            symbol: "checkmark.seal.fill",
             title: "Mark the whole stack",
             benefits: [
                 .init("Check up to \(grader.plan.plusChecksPerMonth.formatted()) papers a month: every class, every quiz", symbol: "square.stack.3d.up.fill"),

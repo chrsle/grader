@@ -14,6 +14,7 @@ struct Paywall: View {
         }
     }
 
+    let symbol: String
     let title: String
     let benefits: [Benefit]
     /// What someone keeps without paying.
@@ -31,6 +32,7 @@ struct Paywall: View {
     @Environment(\.dismiss) private var dismiss
     @State private var plans: [Plan]?
     @State private var chosenID: Product.ID?
+    @ScaledMetric private var iconWidth = 26
 
     private var chosen: Plan? { plans?.first { $0.id == chosenID } ?? plans?.first }
 
@@ -38,11 +40,26 @@ struct Paywall: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    Text(title)
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Image(systemName: symbol)
+                            .font(.system(size: 44))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(.tint)
+                            .accessibilityHidden(true)
+                        Text(title)
+                            .font(.largeTitle.bold())
+                            .accessibilityAddTraits(.isHeader)
+                    }
                     VStack(alignment: .leading, spacing: 14) {
-                        ForEach(benefits, id: \.text) { Label($0.text, systemImage: $0.symbol) }
+                        ForEach(benefits, id: \.text) { benefit in
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Image(systemName: benefit.symbol)
+                                    .foregroundStyle(.tint)
+                                    .frame(width: iconWidth)
+                                    .accessibilityHidden(true)
+                                Text(benefit.text)
+                            }
+                        }
                     }
                     if let plans, plans.count > 1 {
                         VStack(spacing: 12) {
@@ -109,6 +126,12 @@ struct Paywall: View {
         .foregroundStyle(.secondary)
     }
 
+    /// Rounded down, so it never promises too much.
+    static func percentSaved(_ price: Decimal, against dearest: Decimal) -> Int {
+        // Not NSDecimalNumber.intValue, which gives 0 for a number with this many digits.
+        Int(NSDecimalNumber(decimal: (dearest - price) / dearest * 100).doubleValue)
+    }
+
     private func readPlans() async {
         guard let products else { return plans = nil }
         // The cost of a year on the dearest plan, to compare the others with.
@@ -122,7 +145,7 @@ struct Paywall: View {
             }
             var saving: Int?
             if let dearest, let price = product.pricePerYear, price < dearest {
-                saving = NSDecimalNumber(decimal: (1 - price / dearest) * 100).intValue
+                saving = Self.percentSaved(price, against: dearest)
             }
             found.append(Plan(product: product, trial: trial, saving: saving))
         }
@@ -158,10 +181,14 @@ private struct Plan: Identifiable {
         return product.subscription == nil ? "Unlock for \(product.displayPrice)" : "Subscribe"
     }
 
-    /// For comparing with the monthly plan. Always smaller than the real price.
-    var monthly: String? {
-        guard product.subscription?.subscriptionPeriod.unit == .year, let price = product.pricePerYear else { return nil }
-        return "\((price / 12).formatted(product.priceFormatStyle)) a month"
+    /// Always smaller than the real price: "7 days free · $3.33 a month".
+    var details: String? {
+        var parts: [String] = []
+        if let trial { parts.append("\(trial) days free") }
+        if product.subscription?.subscriptionPeriod.unit == .year, let price = product.pricePerYear {
+            parts.append("\((price / 12).formatted(product.priceFormatStyle)) a month")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -181,8 +208,8 @@ private struct PlanRow: View {
                     VStack(alignment: .leading, spacing: 3) { heading }
                 }
                 Text(plan.product.priceText).font(.headline)
-                if let monthly = plan.monthly {
-                    Text(monthly).font(.footnote).foregroundStyle(.secondary)
+                if let details = plan.details {
+                    Text(details).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)

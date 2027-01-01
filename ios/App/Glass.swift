@@ -20,6 +20,8 @@ extension View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
         }
+        // Solid enough that what scrolls underneath never mixes with the words in the bar.
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
     }
 }
 

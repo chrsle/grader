@@ -33,6 +33,11 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(Bundle.main.bundleIdentifier, Links.plan.bundleId)
     }
 
+    func testWhatTheYearlyPlanSaves() {
+        XCTAssertEqual(Paywall.percentSaved(39.99, against: 83.88), 52)
+        XCTAssertEqual(Paywall.percentSaved(59.88, against: 59.88), 0)
+    }
+
     func testOnlyTheYearlyPlanStartsFreeAndOnlyOnce() async throws {
         let yearly = try await product()
         let subscription = try XCTUnwrap(yearly.subscription)

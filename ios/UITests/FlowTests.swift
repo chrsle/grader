@@ -54,9 +54,6 @@ final class FlowTests: AppTestCase {
         goBack()
         XCTAssertTrue(text(containing: "1 of 5 checks left").waitForExistence(timeout: 10))
         snapshot("home")
-        XCUIDevice.shared.press(.home)
-        snapshot("icon")
-        snapshot("home")
 
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.buttons["Get Grader Plus"].waitForExistence(timeout: 10))
@@ -87,12 +84,13 @@ final class FlowTests: AppTestCase {
         XCTAssertTrue(trial.waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["7 days free, then $39.99 a year"].exists)
         XCTAssertTrue(app.buttons["Restore Purchases"].exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Yearly' AND label CONTAINS 'Save 52%'")).firstMatch.exists)
         snapshot("6-plus")
         // The monthly plan has no trial, and never says it does.
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Monthly'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Subscribe"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["$6.99 a month"].exists)
-        XCTAssertFalse(text(containing: "days free").exists)
+        XCTAssertFalse(app.staticTexts["7 days free, then $39.99 a year"].exists)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Yearly'")).firstMatch.tap()
         trial.tap()
         // The paper that ran into the limit is checked without starting over.
@@ -140,6 +138,8 @@ final class DarkModeLargeTextTests: AppTestCase {
         goBack()
         XCTAssertTrue(app.buttons["Restore Purchases"].waitForExistence(timeout: 10))
         snapshot("dark-plus")
+        app.swipeUp()
+        snapshot("dark-plus-plans")
     }
 }
 
