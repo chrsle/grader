@@ -68,24 +68,37 @@ jobs:
           xcrun simctl bootstatus "$udid" -b > /dev/null
           xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
             --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-          xcodebuild test -project Grader.xcodeproj -scheme Grader -derivedDataPath build \
-            -resultBundlePath TestResults.xcresult -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 \
-            | tee test.log | grep -E "Test Case .*(passed|failed)|error:|Executed [0-9]+ test"
-          # A green run must have executed tests, not merely found none.
-          grep -qE "Executed [1-9][0-9]* tests?, with 0 failures" test.log || { echo "::error::no tests ran"; exit 1; }
+          xcodebuild build-for-testing -quiet -project Grader.xcodeproj -scheme Grader -derivedDataPath build \
+            -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-tests.log | grep -E "error: |/ios/.*warning: " || true
+          run() {
+            look=$1; shift
+            xcrun simctl ui "$udid" appearance "$look"
+            xcodebuild test-without-building -project Grader.xcodeproj -scheme Grader -derivedDataPath build \
+              -resultBundlePath "$look.xcresult" -destination "id=$udid" "$@" 2>&1 \
+              | tee "test-$look.log" | grep -E "Test Case .*(passed|failed)|error:|Executed [0-9]+ test" || return 1
+            # A green run must have executed tests, not merely found none.
+            grep -qE "Executed [1-9][0-9]* tests?, with 0 failures" "test-$look.log"
+          }
+          failed=
+          run light -skip-testing:GraderUITests/DarkModeLargeTextTests || failed=1
+          run dark -only-testing:GraderUITests/DarkModeLargeTextTests || failed=1
+          [ -z "$failed" ] || { echo "::error::tests failed, or none ran"; exit 1; }
       - name: Export the screenshots
         if: success() || failure()
         run: |
-          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path attachments
           mkdir -p screenshots
-          # Attachments are saved under IDs; the manifest has the names the tests gave them.
-          python3 - <<'PY'
-          import json, re, shutil
-          for test in json.load(open("attachments/manifest.json")):
+          for look in light dark; do
+            xcrun xcresulttool export attachments --path "$look.xcresult" --output-path "attachments-$look" || continue
+            # Attachments are saved under IDs; the manifest has the names the tests gave them.
+            # A failed test also leaves what was on screen, as text. Videos are too big to keep.
+            python3 - "attachments-$look" <<'PY'
+          import json, re, shutil, sys
+          for test in json.load(open(sys.argv[1] + "/manifest.json")):
               for item in test.get("attachments", []):
                   name = re.sub(r"_\d+_[0-9A-F-]{36}", "", item["suggestedHumanReadableName"])
-                  if name.endswith(".png"): shutil.copy("attachments/" + item["exportedFileName"], "screenshots/" + name)
+                  if name.endswith((".png", ".txt")): shutil.copy(sys.argv[1] + "/" + item["exportedFileName"], "screenshots/" + name)
           PY
+          done
           ls screenshots
       - uses: actions/upload-artifact@v4
         if: success() || failure()

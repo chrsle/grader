@@ -44,32 +44,35 @@ struct PageButtons: View {
     }
 
     @ViewBuilder private var photoButton: some View {
-        let label = Label("Choose photos", systemImage: "photo.on.rectangle")
         #if DEBUG
         if Demo.shared != nil {
-            Button { read { [Demo.photo(of: sample)] } } label: { label }
+            Button { read { [Demo.photo(of: sample)] } } label: {
+                Label("Choose photos", systemImage: "photo.on.rectangle")
+            }
         } else {
-            photosPicker(label)
+            photosPicker
         }
         #else
-        photosPicker(label)
+        photosPicker
         #endif
     }
 
-    private func photosPicker(_ label: Label<Text, Image>) -> some View {
-        PhotosPicker(selection: $photos, maxSelectionCount: 5, selectionBehavior: .ordered, matching: .images) { label }
-            .onChange(of: photos) { _, chosen in
-                guard !chosen.isEmpty else { return }
-                photos = []
-                read {
-                    var pages: [Data] = []
-                    for photo in chosen {
-                        guard let page = try await photo.loadTransferable(type: Data.self) else { throw PageReader.NotAPhoto() }
-                        pages.append(page)
-                    }
-                    return pages
+    private var photosPicker: some View {
+        PhotosPicker(selection: $photos, maxSelectionCount: 5, selectionBehavior: .ordered, matching: .images) {
+            Label("Choose photos", systemImage: "photo.on.rectangle")
+        }
+        .onChange(of: photos) { _, chosen in
+            guard !chosen.isEmpty else { return }
+            photos = []
+            read {
+                var pages: [Data] = []
+                for photo in chosen {
+                    guard let page = try await photo.loadTransferable(type: Data.self) else { throw PageReader.NotAPhoto() }
+                    pages.append(page)
                 }
+                return pages
             }
+        }
     }
 
     private func read(_ pages: @escaping @MainActor () async throws -> [Data]) {

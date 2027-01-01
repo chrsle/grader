@@ -18,7 +18,7 @@ struct KeyEditorView: View {
                         .accessibilityLabel("Name")
                 }
                 Section {
-                    PageButtons(sample: ["1. 3 + 4 = 7", "2. 12 x 5 = 60", "3. 9 + 14 = 23", "4. 48 / 6 = 8", "5. 0.5 + 0.25 = 0.75"]) { text in
+                    PageButtons(sample: ["1. 3 + 4 = 7", "2. 12 x 5 = 60", "3. 9 + 14 = 23", "4. 48 / 6 = 8", "5. 1.5 + 2.25 = 3.75"]) { text in
                         let found = QuestionParser.parse(text)
                         foundNothing = found.isEmpty
                         key.questions += found
@@ -75,20 +75,11 @@ private struct QuestionRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LabeledContent("Number") {
-                TextField("1", text: $question.number)
-                    .keyboardType(.numbersAndPunctuation)
-                    .accessibilityLabel("Question number")
-            }
-            LabeledContent("Question") {
-                TextField("Optional", text: $question.text, axis: .vertical)
-                    .accessibilityLabel("Question \(question.number)")
-            }
-            LabeledContent("Answer") {
-                TextField("Needed", text: $question.answer, axis: .vertical)
-                    .fontWeight(.semibold)
-                    .accessibilityLabel("Answer to question \(question.number)")
-            }
+            Field(name: "Number", prompt: "1", spoken: "Question number", text: $question.number)
+                .keyboardType(.numbersAndPunctuation)
+            Field(name: "Question", prompt: "Optional", spoken: "Question \(question.number)", text: $question.text, axis: .vertical)
+            Field(name: "Answer", prompt: "Needed", spoken: "Answer to question \(question.number)", text: $question.answer)
+                .fontWeight(.semibold)
             Stepper(count(question.points, "point"), value: $question.points, in: 1...100)
                 .accessibilityLabel("Points for question \(question.number)")
                 .accessibilityValue(count(question.points, "point"))
@@ -97,5 +88,22 @@ private struct QuestionRow: View {
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .padding(.vertical, 4)
+    }
+}
+
+/// A field with its name beside it. Not LabeledContent: inside one, the spoken label that
+/// says which question this is couldn't be found.
+private struct Field: View {
+    let name: String
+    let prompt: String
+    let spoken: String
+    @Binding var text: String
+    var axis = Axis.horizontal
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(name).fontWeight(.regular).accessibilityHidden(true)
+            TextField(prompt, text: $text, axis: axis).accessibilityLabel(spoken)
+        }
     }
 }

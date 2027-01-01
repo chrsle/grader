@@ -4,20 +4,7 @@ import XCTest
 /// Uses the app as a teacher would, and keeps the App Store screenshots. Only the camera and
 /// the server are stand-ins (App/Demo.swift): the page is really read, and the purchase goes
 /// through StoreKit's local test store.
-final class FlowTests: XCTestCase {
-    private let app = XCUIApplication()
-
-    override func setUp() {
-        continueAfterFailure = false
-    }
-
-    private func launch(checksUsed: Int, _ arguments: String...) {
-        app.launchEnvironment["GRADER_DEMO_CHECKS_USED"] = String(checksUsed)
-        app.launchArguments = arguments
-        app.launch()
-        XCTAssertTrue(app.buttons["New Answer Key"].waitForExistence(timeout: 20))
-    }
-
+final class FlowTests: AppTestCase {
     func testCheckingAPaper() {
         launch(checksUsed: 3)
         snapshot("welcome")
@@ -42,7 +29,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 10))
         app.buttons["Allow"].tap()
         XCTAssertTrue(app.navigationBars["Paper 1"].waitForExistence(timeout: 20))
-        XCTAssertTrue(text(containing: "70%").exists, "three right and one partly right, of five")
+        XCTAssertTrue(text(containing: "70%").waitForExistence(timeout: 5), "three right and one partly right, of five")
         snapshot("1-marks")
 
         // The teacher has the last word.
@@ -91,10 +78,11 @@ final class FlowTests: XCTestCase {
         // The paper that ran into the limit is checked without starting over.
         XCTAssertTrue(app.navigationBars["Paper 1"].waitForExistence(timeout: 30))
     }
+}
 
-    func testDarkModeAndLargeText() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
+/// Run by itself after CI switches the simulator to dark mode: it ignores a test that asks.
+final class DarkModeLargeTextTests: AppTestCase {
+    func testCheckingAPaper() {
         launch(checksUsed: 0, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         snapshot("dark-welcome")
         makeKey(named: "Quiz", snapshot: "dark-key")
@@ -110,10 +98,24 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Paper 1"].waitForExistence(timeout: 20))
         snapshot("dark-marks")
     }
+}
 
-    // MARK: Helpers
+/// What both share.
+class AppTestCase: XCTestCase {
+    let app = XCUIApplication()
 
-    private func makeKey(named name: String, snapshot picture: String? = nil) {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func launch(checksUsed: Int, _ arguments: String...) {
+        app.launchEnvironment["GRADER_DEMO_CHECKS_USED"] = String(checksUsed)
+        app.launchArguments = arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["New Answer Key"].waitForExistence(timeout: 20))
+    }
+
+    func makeKey(named name: String, snapshot picture: String? = nil) {
         scrollTo(app.buttons["New Answer Key"])
         app.buttons["New Answer Key"].tap()
         let field = app.textFields["Name"]
@@ -130,7 +132,7 @@ final class FlowTests: XCTestCase {
     }
 
     /// Takes the sample photo, and waits until its text has been read.
-    private func photograph() {
+    func photograph() {
         let photo = app.buttons["Choose photos"]
         XCTAssertTrue(photo.waitForExistence(timeout: 10))
         photo.tap()
@@ -140,7 +142,7 @@ final class FlowTests: XCTestCase {
         XCTAssertFalse(text(containing: "couldn't be read").exists)
     }
 
-    private func setFirstMark(_ mark: String) {
+    func setFirstMark(_ mark: String) {
         app.buttons["Mark for question 1"].tap()
         // By label: app.buttons[mark] would also find the marks already on the page, by their value.
         let choice = app.buttons.matching(NSPredicate(format: "label == %@", mark)).firstMatch
@@ -148,19 +150,26 @@ final class FlowTests: XCTestCase {
         choice.tap()
     }
 
-    private func text(containing words: String) -> XCUIElement {
+    func text(containing words: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
-    private func goBack() { app.navigationBars.buttons.element(boundBy: 0).tap() }
+    func goBack() { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
-    private func scrollTo(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
-        XCTAssertTrue(element.exists && element.isHittable)
+    func scrollTo(_ element: XCUIElement) {
+        // Down the margin, so the drag can't land in a text box, and without a fling that
+        // could carry a row past the screen.
+        for _ in 0..<14 where !(element.exists && element.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.7)).press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.4)),
+                withVelocity: .default, thenHoldForDuration: 0.1
+            )
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "couldn't reach \(element)")
     }
 
     /// Saves the screen once animations settle.
-    private func snapshot(_ name: String) {
+    func snapshot(_ name: String) {
         sleep(1)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

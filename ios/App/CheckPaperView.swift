@@ -25,7 +25,7 @@ struct CheckPaperView: View {
         NavigationStack {
             Form {
                 Section {
-                    PageButtons(sample: ["1. 7", "2. 60", "3. 22", "4. 8", "5. 0.7"]) { text in
+                    PageButtons(sample: ["1. 7", "2. 60", "3. 22", "4. 8", "5. 3.7"]) { text in
                         work = work.trimmed.isEmpty ? text : "\(work)\n\(text)"
                     }
                 } header: {
