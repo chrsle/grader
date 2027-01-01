@@ -61,7 +61,7 @@ Do the website's steps in [the main README](../README.md) first. Then:
    The app shows whatever prices and trial you set there. Leave Billing Grace Period off: the server stops at the
    paid-until date.
 4. Put the app's Apple ID (App Information) in the server's `APP_STORE_APP_ID`.
-5. Fill in the listing from `AppStore/`, with the screenshots from the latest "iPhone app" run. You also need a support URL.
+5. Fill in the listing from `AppStore/`, with the pictures in `AppStore/en-US/screenshots/`, in order. You also need a support URL.
 6. Create an App Store Connect API key with Admin access, and add the repository secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and
    `ASC_KEY`. Then run the "Release iPhone app" workflow.
 7. Try one check and one purchase in TestFlight on a real iPhone, with real handwriting, before you submit.
