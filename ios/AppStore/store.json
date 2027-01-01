@@ -1,0 +1,75 @@
+{
+  "bundle_id": "com.chrsle.grader",
+  "name": "Grader",
+  "sku": "com.chrsle.grader",
+  "version": "1.0.0",
+  "copyright": "",
+  "release": "AFTER_APPROVAL",
+  "capabilities": [
+    "IN_APP_PURCHASE"
+  ],
+  "extensions": [],
+  "support_url": "",
+  "privacy_url": "",
+  "marketing_url": "",
+  "category": "EDUCATION",
+  "third_party_content": false,
+  "non_exempt_encryption": false,
+  "age_rating": {
+    "advertising": false,
+    "ageAssurance": false,
+    "datingAndRelationships": false,
+    "gambling": false,
+    "healthOrWellnessTopics": false,
+    "lootBox": false,
+    "messagingAndChat": false,
+    "parentalControls": false,
+    "sharedLocation": false,
+    "socialMedia": false,
+    "socialMediaAgeRestricted": false,
+    "unrestrictedWebAccess": false,
+    "userGeneratedContent": false,
+    "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+    "contests": "NONE",
+    "gamblingSimulated": "NONE",
+    "gunsOrOtherWeapons": "NONE",
+    "horrorOrFearThemes": "NONE",
+    "matureOrSuggestiveThemes": "NONE",
+    "medicalOrTreatmentInformation": "NONE",
+    "profanityOrCrudeHumor": "NONE",
+    "sexualContentGraphicAndNudity": "NONE",
+    "sexualContentOrNudity": "NONE",
+    "violenceCartoonOrFantasy": "NONE",
+    "violenceRealistic": "NONE",
+    "violenceRealisticProlongedGraphicOrSadistic": "NONE"
+  },
+  "storekit": "../AppTests/Grader.storekit",
+  "subscriptions": {
+    "group": "Grader Plus",
+    "name": "Grader Plus",
+    "plans": [
+      {
+        "id": "com.chrsle.grader.plus.yearly",
+        "reference": "Grader Plus Yearly",
+        "name": "Grader Plus",
+        "description": "Check up to 1,000 papers a month.",
+        "period": "P1Y",
+        "price": "39.99",
+        "trial": "P1W",
+        "review_picture": "review/purchase.png",
+        "review_note": "Raises the allowance from 5 to 1,000 checks a month, after 7 days free. Settings (gear on the first screen) > Get Grader Plus."
+      },
+      {
+        "id": "com.chrsle.grader.plus.monthly",
+        "reference": "Grader Plus Monthly",
+        "name": "Grader Plus",
+        "description": "Check up to 1,000 papers a month.",
+        "period": "P1M",
+        "price": "6.99",
+        "trial": "",
+        "review_picture": "review/purchase.png",
+        "review_note": "Raises the allowance from 5 to 1,000 checks a month. Settings (gear on the first screen) > Get Grader Plus."
+      }
+    ]
+  }
+}
